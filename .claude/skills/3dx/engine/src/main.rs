@@ -1,0 +1,345 @@
+//! tdx — the 3Dx verification engine.
+//! Loads a GLB, renders it from fixed cameras, compares it with reference images and
+//! checks geometry against physical rules and the brief's measurable constraints.
+mod checks;
+mod geom;
+mod glb;
+mod img;
+mod raster;
+mod refcmp;
+
+use checks::Issue;
+use img::Rgb;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+const USAGE: &str = "tdx <command> <model.glb> [options]
+
+commands
+  inspect <glb>                     part table: sizes, positions, thickness, contacts, stability
+  render  <glb> --out DIR           labelled contact sheets (lit / depth / parts / normal) + per-view PNGs
+            [--views front,right,back,left,top,iso | all] [--size 512] [--fov 35] [--az A --el E]
+  compare <glb> --ref IMG --out DIR compare one reference image
+            [--view NAME | --az A --el E | --fit] [--fov 35] [--mask IMG] [--bg-tol 28]
+  check   <glb> --spec brief.json   physical checks + brief constraints
+  verify  <glb> --spec brief.json --out DIR
+                                    everything: check + render + all references; writes report.json
+  diff    <a.glb> <b.glb> [--tol T] parity between two exports (e.g. Three.js vs Blender)
+
+conventions: metres, +Y up, +Z front, +X the viewer's right in the front view. fov 0 = orthographic.
+exit code: 0 pass, 2 verification failed, 1 usage / IO error";
+
+struct Args {
+    pos: Vec<String>,
+    opt: HashMap<String, String>,
+}
+
+impl Args {
+    fn parse() -> Args {
+        let mut pos = vec![];
+        let mut opt = HashMap::new();
+        let mut it = std::env::args().skip(1).peekable();
+        while let Some(a) = it.next() {
+            if let Some(k) = a.strip_prefix("--") {
+                let v = match it.peek() {
+                    Some(n) if !n.starts_with("--") => it.next().unwrap(),
+                    _ => "true".to_string(),
+                };
+                opt.insert(k.to_string(), v);
+            } else {
+                pos.push(a);
+            }
+        }
+        Args { pos, opt }
+    }
+    fn s(&self, k: &str) -> Option<&str> {
+        self.opt.get(k).map(|s| s.as_str())
+    }
+    fn f(&self, k: &str, d: f32) -> Result<f32, String> {
+        match self.s(k) {
+            Some(v) => v.parse().map_err(|_| format!("--{k} expects a number")),
+            None => Ok(d),
+        }
+    }
+    fn need(&self, k: &str) -> Result<&str, String> {
+        self.s(k).ok_or(format!("missing --{k}"))
+    }
+}
+
+fn main() {
+    let a = Args::parse();
+    let code = match run(&a) {
+        Ok(pass) => {
+            if pass { 0 } else { 2 }
+        }
+        Err(e) => {
+            eprintln!("tdx error: {e}");
+            1
+        }
+    };
+    std::process::exit(code);
+}
+
+fn out_dir(a: &Args) -> Result<String, String> {
+    let d = a.need("out")?.to_string();
+    std::fs::create_dir_all(&d).map_err(|e| format!("cannot create {d}: {e}"))?;
+    Ok(d)
+}
+
+fn load_spec(a: &Args) -> Result<(Value, String), String> {
+    match a.s("spec") {
+        None => Ok((json!({}), ".".into())),
+        Some(p) => {
+            let t = std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))?;
+            let v: Value = serde_json::from_str(&t).map_err(|e| format!("{p}: invalid JSON: {e}"))?;
+            let dir = std::path::Path::new(p).parent().map(|d| d.to_string_lossy().to_string()).filter(|d| !d.is_empty()).unwrap_or(".".into());
+            Ok((v, dir))
+        }
+    }
+}
+
+fn print(v: &Value) {
+    println!("{}", serde_json::to_string_pretty(v).unwrap());
+}
+
+fn run(a: &Args) -> Result<bool, String> {
+    let cmd = a.pos.first().map(|s| s.as_str()).unwrap_or("");
+    if cmd.is_empty() || cmd == "help" || a.opt.contains_key("help") {
+        println!("{USAGE}");
+        return Ok(true);
+    }
+    let path = a.pos.get(1).ok_or(format!("missing <model.glb>\n\n{USAGE}"))?;
+    let scene = glb::load(path)?;
+    match cmd {
+        "inspect" => {
+            let (spec, _) = load_spec(a)?;
+            let an = checks::analyze(&scene, &spec);
+            print(&overview(&an));
+            Ok(true)
+        }
+        "render" => {
+            let dir = out_dir(a)?;
+            let files = render_views(&scene, a, &dir)?;
+            print(&json!({"files": files, "layout": "sheets are grids, each cell labelled with its view name; depth: near=bright far=dark"}));
+            Ok(true)
+        }
+        "compare" => {
+            let dir = out_dir(a)?;
+            let r = refcmp::load_ref(a.need("ref")?, a.s("mask"), a.f("bg-tol", 28.0)?)?;
+            let fov = a.f("fov", 35.0)?;
+            let (az, el, fitted) = if a.opt.contains_key("fit") {
+                let (az, el, _) = refcmp::fit_camera(&scene, &r, fov);
+                (az, el, true)
+            } else if let Some(v) = a.s("view") {
+                let (az, el) = raster::view_angles(v).ok_or(format!("unknown view '{v}'"))?;
+                (az, el, false)
+            } else {
+                (a.f("az", 0.0)?, a.f("el", 0.0)?, false)
+            };
+            let c = refcmp::compare(&scene, &r, az, el, fov)?;
+            let f = format!("{dir}/compare.png");
+            c.sheet.save(&f)?;
+            let mut j = c.json;
+            j["camera_fitted"] = json!(fitted);
+            j["image"] = json!(f);
+            print(&j);
+            Ok(true)
+        }
+        "check" | "verify" => {
+            let (spec, spec_dir) = load_spec(a)?;
+            let an = checks::analyze(&scene, &spec);
+            let mut issues: Vec<Issue> = an.physical(&spec);
+            let (ci, cres) = an.constraints(&spec);
+            issues.extend(ci);
+            let mut report = overview(&an);
+            report["constraints"] = Value::Array(cres);
+            if cmd == "verify" {
+                let dir = out_dir(a)?;
+                report["renders"] = json!(render_views(&scene, a, &dir)?);
+                let mut refs = Vec::new();
+                let empty = vec![];
+                for (i, rf) in spec["references"].as_array().unwrap_or(&empty).iter().enumerate() {
+                    let img = rf["image"].as_str().ok_or(format!("references[{i}] needs \"image\""))?;
+                    let rp = |p: &str| if std::path::Path::new(p).is_absolute() { p.to_string() } else { format!("{spec_dir}/{p}") };
+                    let mask = rf["mask"].as_str().map(rp);
+                    let r = refcmp::load_ref(&rp(img), mask.as_deref(), rf["bg_tol"].as_f64().unwrap_or(28.0) as f32)?;
+                    let fov = rf["fov"].as_f64().unwrap_or(35.0) as f32;
+                    let (az, el, fitted) = if let Some(v) = rf["view"].as_str() {
+                        let (az, el) = raster::view_angles(v).ok_or(format!("references[{i}]: unknown view '{v}'"))?;
+                        (az, el, false)
+                    } else if rf["az"].is_number() {
+                        (rf["az"].as_f64().unwrap() as f32, rf["el"].as_f64().unwrap_or(0.0) as f32, false)
+                    } else {
+                        let (az, el, _) = refcmp::fit_camera(&scene, &r, fov);
+                        (az, el, true)
+                    };
+                    let c = refcmp::compare(&scene, &r, az, el, fov)?;
+                    let f = format!("{dir}/compare_{i}.png");
+                    c.sheet.save(&f)?;
+                    let min_iou = rf["min_iou"].as_f64().or(spec["thresholds"]["silhouette_iou"].as_f64()).unwrap_or(0.9) as f32;
+                    if c.iou < min_iou {
+                        issues.push(Issue {
+                            severity: "error",
+                            code: "reference_mismatch",
+                            message: format!("reference[{i}] {img}: silhouette IoU {:.3} < {:.3} (camera az={az:.1} el={el:.1}{})", c.iou, min_iou, if fitted { ", auto-fitted" } else { "" }),
+                            fix: if c.hints.is_empty() { format!("open {f} and fix the red (extra) / blue (missing) regions") } else { format!("see {f}; {}", c.hints.join(" | ")) },
+                        });
+                    }
+                    if let Some(mx) = rf["max_color_delta"].as_f64() {
+                        let d = c.json["color"]["mean_delta_rgb"].as_f64().unwrap_or(0.0);
+                        if d > mx {
+                            issues.push(Issue { severity: "warn", code: "color_mismatch", message: format!("reference[{i}]: mean colour delta {d:.1} > {mx}"), fix: "compare the model/ref hex pairs in references[].color.cells and adjust material colours".into() });
+                        }
+                    }
+                    let mut j = c.json;
+                    j["image"] = json!(img);
+                    j["camera_fitted"] = json!(fitted);
+                    j["min_iou"] = json!(refcmp::r3(min_iou));
+                    j["pass"] = json!(c.iou >= min_iou);
+                    j["diff_image"] = json!(f);
+                    refs.push(j);
+                }
+                report["references"] = Value::Array(refs);
+            }
+            issues.sort_by_key(|i| match i.severity { "error" => 0, "warn" => 1, _ => 2 });
+            let errors = issues.iter().filter(|i| i.severity == "error").count();
+            let warns = issues.iter().filter(|i| i.severity == "warn").count();
+            report["issues"] = Value::Array(issues.iter().map(|i| i.json()).collect());
+            report["summary"] = json!({"pass": errors == 0, "errors": errors, "warnings": warns,
+                "next": if errors > 0 { "fix every error (top of the issues list first), re-export, re-run verify" }
+                        else if warns > 0 { "no errors; resolve or consciously accept each warning, then do the visual review of the sheets" }
+                        else { "machine checks pass; do the visual review of the sheets against the brief, then show the user" }});
+            if cmd == "verify" {
+                let f = format!("{}/report.json", a.need("out")?);
+                std::fs::write(&f, serde_json::to_string_pretty(&report).unwrap()).map_err(|e| e.to_string())?;
+                // concise stdout: full detail lives in report.json
+                let mut brief = json!({"report": f, "summary": report["summary"], "issues": report["issues"], "renders": report["renders"]});
+                if let Some(r) = report["references"].as_array() {
+                    brief["references"] = Value::Array(r.iter().map(|x| json!({"image": x["image"], "silhouette_iou": x["silhouette_iou"], "pass": x["pass"], "camera": x["camera"], "diff_image": x["diff_image"], "hints": x["hints"]})).collect());
+                }
+                print(&brief);
+            } else {
+                print(&report);
+            }
+            Ok(errors == 0)
+        }
+        "diff" => {
+            let other = glb::load(a.pos.get(2).ok_or("diff needs two GLB files")?)?;
+            let e = json!({});
+            let (x, y) = (checks::analyze(&scene, &e), checks::analyze(&other, &e));
+            let tol = a.f("tol", x.diag * 0.002)?;
+            let norm = |n: &str| -> String {
+                // Blender appends .001 to duplicated names; tdx appends #2
+                let n = n.split('#').next().unwrap_or(n);
+                match n.rsplit_once('.') {
+                    Some((h, t)) if t.len() == 3 && t.chars().all(|c| c.is_ascii_digit()) => h.to_string(),
+                    _ => n.to_string(),
+                }
+            };
+            let mut rows = Vec::new();
+            let mut pass = true;
+            let dv = |p: glam::Vec3, q: glam::Vec3| (p - q).abs().max_element();
+            let gd = dv(x.bb.min, y.bb.min).max(dv(x.bb.max, y.bb.max));
+            if gd > tol {
+                pass = false;
+            }
+            let mut used = vec![false; y.parts.len()];
+            for p in &x.parts {
+                let m = y.parts.iter().enumerate().find(|(i, q)| !used[*i] && norm(&q.name) == norm(&p.name));
+                match m {
+                    None => {
+                        pass = false;
+                        rows.push(json!({"part": p.name, "status": "missing in b"}));
+                    }
+                    Some((i, q)) => {
+                        used[i] = true;
+                        let d = dv(p.stats.bb.min, q.stats.bb.min).max(dv(p.stats.bb.max, q.stats.bb.max));
+                        let ok = d <= tol;
+                        pass &= ok;
+                        rows.push(json!({"part": p.name, "status": if ok { "ok" } else { "moved/resized" }, "bbox_delta": checks::r5(d), "tris_a": p.stats.tris, "tris_b": q.stats.tris}));
+                    }
+                }
+            }
+            for (i, q) in y.parts.iter().enumerate() {
+                if !used[i] {
+                    pass = false;
+                    rows.push(json!({"part": q.name, "status": "extra in b"}));
+                }
+            }
+            print(&json!({"pass": pass, "tolerance": checks::r5(tol), "scene_bbox_delta": checks::r5(gd), "parts": rows}));
+            Ok(pass)
+        }
+        _ => Err(format!("unknown command '{cmd}'\n\n{USAGE}")),
+    }
+}
+
+fn overview(an: &checks::Analysis) -> Value {
+    let (s, c) = (an.bb.size(), an.bb.center());
+    json!({
+        "scene": {
+            "size_whd": [checks::r5(s.x), checks::r5(s.y), checks::r5(s.z)],
+            "center": [checks::r5(c.x), checks::r5(c.y), checks::r5(c.z)],
+            "min": [checks::r5(an.bb.min.x), checks::r5(an.bb.min.y), checks::r5(an.bb.min.z)],
+            "max": [checks::r5(an.bb.max.x), checks::r5(an.bb.max.y), checks::r5(an.bb.max.z)],
+            "parts": an.parts.len(),
+            "tris": an.parts.iter().map(|p| p.stats.tris).sum::<usize>(),
+            "tolerance": checks::r5(an.tol),
+            "ground_y": checks::r5(an.ground_y),
+            "center_of_mass": [checks::r5(an.com.x), checks::r5(an.com.y), checks::r5(an.com.z)],
+            "stability_margin": an.stability_margin.map(checks::r5),
+            "ground_contact_points": an.support_points,
+        },
+        "parts": an.parts_json(),
+        "contacts": an.contacts_json(),
+    })
+}
+
+fn render_views(scene: &glb::Scene, a: &Args, dir: &str) -> Result<Vec<String>, String> {
+    let size = a.f("size", 448.0)? as usize;
+    if !(32..=4096).contains(&size) {
+        return Err("--size must be 32..4096".into());
+    }
+    let fov = a.f("fov", 35.0)?;
+    let mut views: Vec<(String, f32, f32)> = Vec::new();
+    if a.opt.contains_key("az") || a.opt.contains_key("el") {
+        views.push(("custom".into(), a.f("az", 0.0)?, a.f("el", 0.0)?));
+    } else {
+        let list = a.s("views").unwrap_or("front,right,back,left,top,iso");
+        for v in list.split(',') {
+            if v == "all" {
+                views.extend(raster::VIEWS.iter().map(|v| (v.0.to_string(), v.1, v.2)));
+            } else {
+                let (az, el) = raster::view_angles(v).ok_or(format!("unknown view '{v}'"))?;
+                views.push((v.to_string(), az, el));
+            }
+        }
+    }
+    let (c, r, _) = raster::bounds(scene);
+    let cols = views.len().min(3);
+    let rows = views.len().div_ceil(cols);
+    let kinds = ["lit", "depth", "parts", "normal"];
+    let mut sheets: Vec<Rgb> = kinds.iter().map(|_| Rgb::new(cols * size, rows * size, [30, 30, 30])).collect();
+    let single = a.opt.contains_key("singles");
+    let mut files = Vec::new();
+    for (i, (name, az, el)) in views.iter().enumerate() {
+        let cam = raster::orbit(c, r, *az, *el, fov, size, size);
+        let fr = raster::render(scene, &cam);
+        let imgs = [fr.lit(&cam), fr.depth_img(), fr.parts_img(), fr.normal_img()];
+        for (k, px) in imgs.into_iter().enumerate() {
+            let im = Rgb::from(size, size, px);
+            if single {
+                let f = format!("{dir}/{name}_{}.png", kinds[k]);
+                im.save(&f)?;
+                files.push(f);
+            }
+            sheets[k].blit(&im, (i % cols) * size, (i / cols) * size);
+            sheets[k].label((i % cols) * size + 4, (i / cols) * size + 4, &format!("{} {}", name, kinds[k]));
+        }
+    }
+    for (k, s) in sheets.iter().enumerate() {
+        let f = format!("{dir}/sheet_{}.png", kinds[k]);
+        s.save(&f)?;
+        files.push(f);
+    }
+    Ok(files)
+}

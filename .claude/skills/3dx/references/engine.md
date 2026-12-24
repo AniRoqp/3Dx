@@ -1,0 +1,58 @@
+# tdx — what the engine measures and how to read it
+
+`tdx` is a dependency-light Rust program: GLB loader, BVH, CPU rasterizer and analysis. It is
+deterministic (same GLB → same numbers) and takes ~0.1 s for typical models, so it can run after every edit.
+
+## Outputs of `verify`
+
+- `report.json` — everything. Stdout shows the short form: `summary`, ordered `issues` (each with a
+  concrete `fix`), per-reference IoU and hints.
+- `sheet_lit.png` — 6 labelled views (front, right, back, left, top, iso), simple key light, dark outlines
+  at part and depth boundaries. **Read this every iteration.**
+- `sheet_depth.png` — near = bright, far = dark, per view. Use it to judge relief: recesses, overhangs,
+  what is in front of what. A flat grey face where the brief describes a recess means the recess is missing.
+- `sheet_parts.png` — one flat colour per part. Shows part boundaries, merged or missing parts.
+- `sheet_normal.png` — surface direction; reveals faceting and flipped faces.
+- `compare_N.png` — reference | model from the matched camera | overlay
+  (green = agree, **red = model has extra material, blue = model is missing material**).
+
+## report.json fields
+
+- `scene`: overall `size_whd`, bounds, `center_of_mass`, `stability_margin` (metres the centre of mass
+  lies inside the ground-contact polygon; negative = tips over; null = point/line contact).
+- `parts[]`: `size_whd`, `center`, `min`, `max`, `tris`, `watertight`, `volume`,
+  `thickness {min, p05, median, open_ratio}`, `grounded`, `supported`.
+- `contacts[]`: touching/overlapping pairs with `gap`, `overlap_depth`, `crossing`, `a_inside_b`.
+- `constraints[]`: `pass` and the `measured` value for each brief constraint.
+- `references[]`: `silhouette_iou`, `camera`, `aspect`, `fill`, `width_profile` (10 height bands, widths in
+  units of silhouette height H), `color.cells` (4×4 grid of model vs reference colour), `hints`.
+
+## How the checks work (so you can trust or question them)
+
+- **Support / floating**: parts whose lowest point is on the ground are grounded; support spreads through
+  pairs that touch (gap ≤ tolerance) or overlap. Anything unreached is floating. This is a connectivity
+  test, not a strength simulation — a part glued by one corner counts as supported.
+- **Stability**: mass = density × volume per closed part; the centre of mass must project inside the convex
+  hull of the ground-contact points.
+- **Thickness**: rays cast inward from ~1500 surface samples per part; `p05` is compared with
+  `min_thickness`, so one sliver does not fail a part but a thin wall does. Wedges and cone tips
+  legitimately taper to zero — judge those by `median`.
+- **Closed solid**: every edge shared by exactly two faces (after welding), or — for CSG results with
+  T-junctions — every inward ray hits a far wall.
+- **Silhouette IoU**: both masks are cropped to their bounding boxes, scaled uniformly into the same
+  canvas, aligned (±2 px, ±2 % refinement) and compared with a 1-pixel boundary tolerance. Identical
+  shapes score 1.00; a 3 % dimension error on a thin-membered object scores ≈ 0.96; a different design
+  scores < 0.7. It sees only the outline — interior features need the visual audit and constraints.
+- **Camera fit**: 216 coarse + 81 fine orbit views scored by IoU. Symmetric objects have several equally
+  good answers; pin `az`/`el` once you agree with the fit.
+- **Colour**: mean albedo vs mean reference colour per region. Advisory — photos include lighting.
+
+## Limits — do not over-claim
+
+- Only `.glb` with embedded buffers, triangle meshes, node transforms, `baseColorFactor`. Textures,
+  skinning, morph targets and animation are ignored.
+- The reference comparison needs a separable background (alpha, flat colour, or a mask).
+- Roll (camera tilt) is assumed 0 and the object is assumed to fill the photo un-cropped.
+- No dynamics: nothing is simulated falling, bending or colliding over time. Checks are static:
+  support connectivity, tip-over, interpenetration, thickness.
+- The lit preview is for shape reading. Final look is judged in the Blender render / the viewer.

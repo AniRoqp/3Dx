@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# 3Dx engine launcher: builds the Rust engine on first use (or when sources change), then runs it.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENGINE="$HERE/../engine"
+BIN="$ENGINE/target/release/tdx"
+if [ ! -x "$BIN" ] || [ -n "$(find "$ENGINE/src" "$ENGINE/Cargo.toml" -newer "$BIN" -print -quit 2>/dev/null)" ]; then
+  command -v cargo >/dev/null || { echo "tdx: Rust toolchain (cargo) not found — install from https://rustup.rs" >&2; exit 1; }
+  echo "tdx: building engine (first run only)..." >&2
+  (cd "$ENGINE" && cargo build --release --quiet) >&2
+fi
+exec "$BIN" "$@"

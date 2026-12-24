@@ -1,0 +1,16 @@
+[package]
+name = "tdx"
+version = "0.1.0"
+edition = "2021"
+description = "3Dx verification engine: fast software renderer + geometric/physical checks for AI-driven 3D modeling"
+
+[dependencies]
+glam = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+rayon = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

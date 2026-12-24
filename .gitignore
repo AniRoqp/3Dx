@@ -1,0 +1,4 @@
+target/
+node_modules/
+3dx-work/*/out/
+*.blend1

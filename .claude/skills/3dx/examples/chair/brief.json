@@ -1,0 +1,23 @@
+{
+  "name": "dining chair",
+  "brief": "Simple wooden dining chair, ~0.9 m tall, seat 0.46 m high, 4 square legs, 3 vertical back slats under a top rail, side stretchers.",
+  "ground_y": 0,
+  "thresholds": { "min_thickness": 0.012, "max_tris": 20000 },
+  "constraints": [
+    { "type": "range", "expr": "$scene.h", "target": 0.90, "tol_pct": 3, "note": "overall height" },
+    { "type": "range", "expr": "$scene.w", "min": 0.40, "max": 0.48, "note": "overall width" },
+    { "type": "range", "expr": "seat.maxy", "target": 0.46, "tol_pct": 2, "note": "seat height" },
+    { "type": "range", "expr": "seat.h", "min": 0.025, "max": 0.045, "note": "seat slab thickness" },
+    { "type": "count", "part": "leg_*", "equals": 4 },
+    { "type": "count", "part": "back_slat_*", "equals": 3 },
+    { "type": "range", "expr": "leg_*.w", "each": true, "min": 0.03, "max": 0.05, "note": "leg section" },
+    { "type": "ratio", "a": "back_slat_1.h", "b": "$scene.h", "min": 0.35, "max": 0.5, "note": "slats span most of the back" },
+    { "type": "relation", "kind": "contact", "a": "seat", "b": "leg_front_*", "note": "seat rests on front legs" },
+    { "type": "relation", "kind": "contact", "a": "back_rail_top", "b": "leg_back_*" },
+    { "type": "relation", "kind": "above", "a": "back_slat_*", "b": "seat", "note": "slats start at the seat top" },
+    { "type": "relation", "kind": "behind", "a": "back_slat_*", "b": "leg_front_*" },
+    { "type": "relation", "kind": "aligned_top", "a": "back_rail_top", "b": "leg_back_*" },
+    { "type": "symmetric", "part": "$scene", "axis": "x" }
+  ],
+  "references": []
+}

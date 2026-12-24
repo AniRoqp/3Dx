@@ -1,0 +1,10 @@
+{
+  "name": "3dx-scripts",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "three": "^0.188.0",
+    "three-bvh-csg": "^0.0.19",
+    "three-mesh-bvh": "^0.10.1"
+  }
+}
