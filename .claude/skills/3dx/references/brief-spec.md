@@ -27,6 +27,7 @@ Everything is in **metres**, +Y up, +Z front, +X = viewer's right in the front v
 | `thresholds.min_thickness` | Smallest allowed wall thickness (5th percentile of inward ray casts). | not checked |
 | `thresholds.max_tris` | Triangle budget. | not checked |
 | `densities` | kg/m³ by part-name glob; only the ratios matter, for the centre of mass. | all equal |
+| `allow_thin` | Part-name globs exempt from `min_thickness` (embossed lettering, braided lines, gear teeth). | none |
 | `allow_floating` / `allow_open` / `allow_hidden` | Part-name globs exempt from that check. Add a `"note"`-style reason in your summary to the user. | none |
 
 ## Part selectors

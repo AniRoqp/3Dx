@@ -439,7 +439,7 @@ impl Analysis {
                 });
             }
             if let Some(mt) = th["min_thickness"].as_f64() {
-                if p.thick.samples > 0 && p.thick.open_ratio < 0.5 && (p.thick.p05 as f64) < mt {
+                if p.thick.samples > 0 && p.thick.open_ratio < 0.5 && (p.thick.p05 as f64) < mt && !listed(spec, "allow_thin", n) {
                     out.push(Issue {
                         severity: "error",
                         code: "too_thin",

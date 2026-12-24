@@ -3,6 +3,7 @@
   "brief": "Reference sheet refs/sheet.jpg (6 views). Inline-4 diesel: teal block and head, silver valve cover with 4 black caps and a blue oil filler, silver oil pan, flywheel housing with clutch at the rear, front accessory drive with crank pulley, several pulleys, belt, alternator. Exhaust/turbo side: turbochargers on top, wastegates (purple), titanium downpipes sweeping down and rearward to one large outlet at the rear. Intake side: titanium plenum tube with 4 runners, purple blow-off valve, gold fitting, fuel rail and injection pump. Sheet is labelled QUAD-TURBO. Scale is not given: anchored to a real 4JJ1 (bore pitch ~105 mm -> block ~0.52 m long), overall height set to 0.80 m; all six views have a width:height of about 1:1.",
   "ground_y": 0,
   "tolerance": 0.001,
+  "allow_thin": ["cover_lettering", "oil_feed_*", "injector_line_*", "ring_gear", "clutch_fingers", "pulley_details"],
   "thresholds": { "min_thickness": 0.004, "max_tris": 250000, "silhouette_iou": 0.85 },
   "constraints": [
     { "type": "range", "expr": "$scene.h", "target": 0.80, "tol_pct": 2, "note": "overall height (scale anchor)" },
@@ -25,6 +26,19 @@
     { "type": "relation", "kind": "contact", "a": "injector_cap_*", "b": "valve_cover" },
     { "type": "relation", "kind": "contact", "a": "oil_filler_cap", "b": "valve_cover" },
     { "type": "count", "part": "cover_bolt_*", "equals": 10 },
+    { "type": "relation", "kind": "contact", "a": "cover_lettering", "b": "valve_cover", "note": "embossed ISUZU 3.0 DDI 16V / 4JJ1-TUNED" },
+    { "type": "relation", "kind": "above", "a": "cover_lettering", "b": "cylinder_head" },
+    { "type": "count", "part": "cam_cap_*", "equals": 2, "note": "two purple cam caps at the top of the timing cover (front view)" },
+    { "type": "relation", "kind": "contact", "a": "cam_cap_*", "b": "timing_cover" },
+    { "type": "count", "part": "oil_feed_*", "equals": 4, "note": "one braided feed per turbo" },
+    { "type": "count", "part": "injector_line_*", "equals": 4 },
+    { "type": "relation", "kind": "contact", "a": "ring_gear", "b": "flywheel" },
+    { "type": "relation", "kind": "contact", "a": "clutch_fingers", "b": "clutch_cover" },
+    { "type": "relation", "kind": "contact", "a": "bellhousing_ribs", "b": "bellhousing" },
+    { "type": "relation", "kind": "no_intersect", "a": "ring_gear", "b": "bellhousing", "note": "ring gear spins clear of the housing" },
+    { "type": "relation", "kind": "contact", "a": "breather_hose", "b": "valve_cover" },
+    { "type": "relation", "kind": "no_intersect", "a": "cam_cap_*", "b": "*_pulley*" },
+    { "type": "relation", "kind": "no_intersect", "a": "cam_cap_*", "b": "drive_belt" },
     { "type": "count", "part": "*_pulley*", "min": 7, "note": "front view shows 7-8 pulleys" },
     { "type": "relation", "kind": "contact", "a": "drive_belt", "b": "crank_pulley" },
     { "type": "relation", "kind": "contact", "a": "drive_belt", "b": "alternator_pulley" },
@@ -33,6 +47,8 @@
     { "type": "relation", "kind": "left_of", "a": "alternator", "b": "crank_pulley", "tol": 0.01, "note": "alternator on the turbo side (front/right/top views)" },
     { "type": "count", "part": "turbo_?_compressor", "equals": 4, "note": "QUAD-TURBO" },
     { "type": "count", "part": "turbo_?_turbine", "equals": 4 },
+    { "type": "count", "part": "turbo_?_scroll", "equals": 4, "note": "snail-shell turbine housings" },
+    { "type": "relation", "kind": "contact", "a": "turbo_?_scroll", "b": "turbo_?_turbine" },
     { "type": "relation", "kind": "left_of", "a": "turbo_1_*", "b": "valve_cover", "note": "big turbo on the exhaust side" },
     { "type": "relation", "kind": "left_of", "a": "turbo_2_*", "b": "valve_cover" },
     { "type": "relation", "kind": "left_of", "a": "turbo_3_*", "b": "valve_cover" },
@@ -105,6 +121,6 @@
     { "image": "refs/left.png", "mask": "refs/left_mask.png", "view": "right", "fov": 20, "fill_holes": true },
     { "image": "refs/rear.png", "mask": "refs/rear_mask.png", "view": "back", "fov": 20, "fill_holes": true },
     { "image": "refs/top.png", "mask": "refs/top_mask.png", "view": "top", "fov": 20, "fill_holes": true },
-    { "image": "refs/iso.png", "mask": "refs/iso_mask.png", "fov": 30, "az_range": [15, 75], "el_range": [10, 50], "fill_holes": true, "min_iou": 0.75 }
+    { "image": "refs/iso.png", "mask": "refs/iso_mask.png", "fov": 30, "az": 45, "el": 25, "fill_holes": true, "min_iou": 0.75 }
   ]
 }
