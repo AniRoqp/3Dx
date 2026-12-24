@@ -40,6 +40,7 @@ def parse_args():
     p.add_argument("--samples", type=int, default=24)
     p.add_argument("--fov", type=float, default=35.0)
     p.add_argument("--views", default="front,right,back,left,top,iso")
+    p.add_argument("--zoom", type=float, default=1.0, help="move the cameras closer by this factor (1.25 fills the frame; tdx-matched framing is 1.0)")
     p.add_argument("--no-chamfer", action="store_true",
                    help="with --realism: shading, floor and lights only; leave the geometry untouched "
                         "(for models that already carry their own bevels, e.g. native Blender section builds)")
@@ -187,14 +188,14 @@ def worn_surface(nt, bsdf, bevel, name):
     # cavity dirt from ambient occlusion
     ao = N("ShaderNodeAmbientOcclusion")
     ao.samples = 8
-    ao.inputs["Distance"].default_value = 0.025
+    ao.inputs["Distance"].default_value = 0.04
     cav = math_("SUBTRACT", 1.0, ao.outputs["AO"], clamp=True)
-    dirt = math_("MULTIPLY", math_("MULTIPLY", cav, 2.2, clamp=True), 0.9)
+    dirt = math_("MULTIPLY", math_("MULTIPLY", cav, 2.6, clamp=True), 0.92)
 
     # large-scale grunge: slow value drift over the part
     grunge = noise(9, 8)
     drift = N("ShaderNodeMapRange")
-    drift.inputs["To Min"].default_value = 0.72
+    drift.inputs["To Min"].default_value = 0.55
     drift.inputs["To Max"].default_value = 1.12
     L(grunge, drift.inputs["Value"])
     val = N("ShaderNodeMix")
@@ -204,7 +205,17 @@ def worn_surface(nt, bsdf, bevel, name):
     val.inputs[6].default_value = base
     L(drift.outputs["Result"], val.inputs[7])
     col = val.outputs[2]
-    if "titan" in name or "exhaust" in name:  # heat tint: straw -> purple -> blue patches
+    if "heat_tint" in name:                   # welded-titanium colours: graded straw -> magenta -> blue, never a flat band
+        ramp = N("ShaderNodeValToRGB")
+        e = ramp.color_ramp.elements
+        e[0].position, e[0].color = 0.25, (0.55, 0.50, 0.42, 1)
+        e[1].position, e[1].color = 0.85, (0.10, 0.25, 0.75, 1)
+        for pos, c in ((0.42, (0.72, 0.50, 0.16, 1)), (0.60, (0.50, 0.14, 0.50, 1))):
+            m_ = e.new(pos)
+            m_.color = c
+        L(noise(38, 2), ramp.inputs["Fac"])
+        col = mix(0.9, col, ramp.outputs["Color"])
+    elif "titan" in name or "exhaust" in name:  # heat tint: straw -> purple -> blue patches
         ramp = N("ShaderNodeValToRGB")
         e = ramp.color_ramp.elements
         e[0].position, e[0].color = 0.35, (0.72, 0.52, 0.22, 1)
@@ -215,6 +226,12 @@ def worn_surface(nt, bsdf, bevel, name):
         col = mix(0.22, col, ramp.outputs["Color"])
     col = mix(dirt, col, (0.035, 0.028, 0.022, 1))
     painted = metal0 < 0.5
+    if painted:
+        hsv = N("ShaderNodeHueSaturation")
+        hsv.inputs["Saturation"].default_value = 0.78
+        hsv.inputs["Value"].default_value = 0.95
+        L(col, hsv.inputs["Color"])
+        col = hsv.outputs["Color"]
     worn = (0.62, 0.63, 0.65, 1) if painted else tuple(min(1.0, c * 1.35 + 0.05) for c in base[:3]) + (1,)
     col = mix(math_("MULTIPLY", edge_mask, 0.85 if painted else 0.6), col, worn)
     L(col, bsdf.inputs["Base Color"])
@@ -266,9 +283,9 @@ def add_realism(scene, meshes, center, radius, lo):
                     nt.links.new(tex.outputs["Fac"], bump.inputs["Height"])
                 else:                      # sand-cast / rubber / brushed grain
                     tex = nt.nodes.new("ShaderNodeTexNoise")
-                    tex.inputs["Scale"].default_value = {"cast": 900, "rubber": 500, "brushed": 1500}[kind]
+                    tex.inputs["Scale"].default_value = {"cast": 260, "rubber": 500, "brushed": 1500}[kind]
                     tex.inputs["Detail"].default_value = 6
-                    bump.inputs["Strength"].default_value = {"cast": 0.35, "rubber": 0.2, "brushed": 0.12}[kind]
+                    bump.inputs["Strength"].default_value = {"cast": 0.6, "rubber": 0.2, "brushed": 0.12}[kind]
                     nt.links.new(coord.outputs["Object"], tex.inputs["Vector"])
                     nt.links.new(tex.outputs["Fac"], bump.inputs["Height"])
                 normal_out = bump.outputs["Normal"]
@@ -282,8 +299,8 @@ def add_realism(scene, meshes, center, radius, lo):
     fm = bpy.data.materials.new("studio_floor")
     fm.use_nodes = True
     fb = next(n for n in fm.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    fb.inputs["Base Color"].default_value = (0.11, 0.115, 0.125, 1)
-    fb.inputs["Roughness"].default_value = 0.45
+    fb.inputs["Base Color"].default_value = (0.045, 0.048, 0.052, 1)
+    fb.inputs["Roughness"].default_value = 0.6
     floor.data.materials.append(fm)
     # 3. key / fill / rim area lights sized to the model
     def area(name, offset, power, size):
@@ -294,9 +311,9 @@ def add_realism(scene, meshes, center, radius, lo):
         o.location = center + Vector(offset) * radius
         o.rotation_euler = (center - o.location).to_track_quat("-Z", "Y").to_euler()
         scene.collection.objects.link(o)
-    area("key", (-2.2, -2.6, 2.6), 170, 2.5)
-    area("fill", (2.8, -1.6, 1.2), 45, 3.5)
-    area("rim", (0.5, 3.0, 2.2), 130, 2.0)
+    area("key", (-2.2, -2.6, 2.6), 300, 1.6)
+    area("fill", (2.8, -1.6, 1.2), 85, 3.5)
+    area("rim", (0.5, 3.0, 2.2), 260, 1.6)
     return {"materials": len(done)}
 
 
@@ -316,7 +333,7 @@ def world_bounds(objs):
     return c, max((p - c).length for p in pts), lo, hi
 
 
-def add_camera(name, az, el, fov, center, radius):
+def add_camera(name, az, el, fov, center, radius, zoom=1.0):
     a, e = math.radians(az), math.radians(el)
     d_gl = (math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e))
     up_gl = (0, 1, 0)
@@ -326,7 +343,7 @@ def add_camera(name, az, el, fov, center, radius):
     direction = y_up_to_blender(d_gl)
     up = y_up_to_blender(up_gl)
     half = math.radians(fov) / 2
-    dist = radius * 1.05 / math.sin(half)
+    dist = radius * 1.05 / math.sin(half) / zoom
     cam_data = bpy.data.cameras.new(name)
     cam_data.sensor_fit = "VERTICAL"
     cam_data.angle_y = math.radians(fov)
@@ -363,7 +380,7 @@ def main():
             n, az, el = v.split(":")
             views.append((n, float(az), float(el)))
     for name, az, el in views:
-        cams[name] = add_camera(f"cam_{name}", az, el, args.fov, center, radius)
+        cams[name] = add_camera(f"cam_{name}", az, el, args.fov, center, radius, args.zoom)
     scene.camera = cams["iso"]
     if args.realism:  # the studio floor runs far in front of and behind the model: do not clip it
         for cam in cams.values():
@@ -373,7 +390,7 @@ def main():
     realism = add_realism(scene, meshes, center, radius, lo) if args.realism else None
 
     sun_data = bpy.data.lights.new("sun", "SUN")
-    sun_data.energy = 0.25 if args.realism else 3.0
+    sun_data.energy = 0.0 if args.realism else 3.0
     sun_data.angle = math.radians(8)
     sun = bpy.data.objects.new("sun", sun_data)
     sun.rotation_euler = (math.radians(50), 0, math.radians(-35))
@@ -394,11 +411,11 @@ def main():
                     setattr(sky, attr, val)
             lp = nt.nodes.new("ShaderNodeLightPath")
             env = nt.nodes.new("ShaderNodeBackground")
-            env.inputs[1].default_value = 0.10
+            env.inputs[1].default_value = 0.05
             nt.links.new(sky.outputs[0], env.inputs[0])
             mixs = nt.nodes.new("ShaderNodeMixShader")
             out = next(n for n in nt.nodes if n.type == "OUTPUT_WORLD")
-            bg.inputs[0].default_value = (0.10, 0.105, 0.115, 1)
+            bg.inputs[0].default_value = (0.035, 0.04, 0.045, 1)
             bg.inputs[1].default_value = 1.0
             nt.links.new(lp.outputs["Is Camera Ray"], mixs.inputs[0])
             nt.links.new(env.outputs[0], mixs.inputs[1])
@@ -434,7 +451,7 @@ def main():
         if args.realism:
             scene.cycles.use_denoising = True
             try:
-                scene.view_settings.look = "AgX - Medium High Contrast"
+                scene.view_settings.look = "AgX - High Contrast"
             except Exception:
                 pass
         out["renders"] = []
