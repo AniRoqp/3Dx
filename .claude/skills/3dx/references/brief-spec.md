@@ -30,6 +30,18 @@ Everything is in **metres**, +Y up, +Z front, +X = viewer's right in the front v
 | `allow_thin` | Part-name globs exempt from `min_thickness` (embossed lettering, braided lines, gear teeth). | none |
 | `allow_floating` / `allow_open` / `allow_hidden` | Part-name globs exempt from that check. Add a `"note"`-style reason in your summary to the user. | none |
 
+## Hardware audit (assemblies)
+
+```json
+"tolerance": 0.0002,
+"hardware": { "bolts": ["bolt_*"], "seated": ["washer_*", "nut_*"], "max_seat_overlap": 0.0005 }
+```
+
+With `hardware` present the engine checks every matching part: a fastener must touch ≥ 2 parts
+(`loose_hardware`), a bolt must pass through or into a structural part (`idle_fastener`), and washers/nuts may
+not be sunk more than `max_seat_overlap` into anything that is not hardware (`buried_hardware`).
+Details and joint recipes: `assemblies.md`.
+
 ## Part selectors
 
 A selector is a mesh name, a glob (`leg_*`, `*_left`, `?`), or `$scene` (everything).
@@ -61,6 +73,14 @@ Every constraint accepts `"note"` (shown in reports — use the brief's own word
 { "type": "relation", "kind": "contact", "a": "seat", "b": "leg_*" }
 ```
 
+```json
+{ "type": "fastened", "a": "valve_cover", "b": "cylinder_head", "by": "bolt_cover_*", "min": 10 }
+```
+
+- `envelope`: `{ "type": "envelope", "part": "turbo_*", "min": [x,y,z], "max": [x,y,z] }` — every matched part stays inside the
+  section's box. One per section in team runs, so builders cannot drift into each other's space.
+- `fastened`: at least `min` parts matching `by` each touch some part of `a` **and** some part of `b`
+  (head or washer on one, shank or nut on the other). One per bolted joint, with the real bolt count.
 - `range`: `min`/`max`, or `target` ± `tol_pct` (default 5 %).
 - `ratio`: `a / b` within `min`/`max` (or `target`/`tol_pct`). This is how image proportions are encoded.
 - `symmetric`: mirror plane perpendicular to `axis`, at `at` (default: centre of the selection).

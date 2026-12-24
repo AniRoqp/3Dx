@@ -22,6 +22,28 @@ What it does:
    `tdx` views (verified: Cycles render vs `tdx` silhouette IoU 1.00), a sun and a soft world light.
 4. Saves the `.blend`, re-exports a GLB with modifiers applied, renders with Cycles on CPU (works headless).
 
+## Realism mode (`--realism`)
+
+Delivery renders should use it. Chamfers cut edges inward and never move a face, so `tdx diff` parity and the brief's contacts still hold —
+re-run `tdx verify` on the delivery GLB to prove it:
+
+- **real chamfers**: every part is welded (glTF import splits vertices) and gets a 2-segment Bevel
+  modifier sized to the part (2 % of its smallest dimension, 0.2–1.5 mm). Parts whose shells share faces
+  (lettering blocks, CSG results) are left exactly as verified. Expect 2–3× the triangles in the delivery GLB.
+- **procedural wear** on paint and metal, from the flat material colour (no UVs needed): bright chipped
+  edges (edge mask = bevel normal vs face normal, broken up by noise), dirt in cavities (ambient occlusion),
+  slow grunge drift in value and roughness, heat tint on materials whose name contains `titan`/`exhaust`
+- a Cycles *Bevel* node (1.2 mm) on every material as well, for edges too small to chamfer
+- surface finish chosen by the **material name prefix** set in `model.mjs` (`material.name = 'cast_block'`):
+  `cast_` sand-cast grain + uneven sheen, `brushed_` fine machining grain, `rubber_` matte grain,
+  `carbon_` twill weave, `braid_` woven stainless
+- a dark studio floor at the model's lowest point (contact shadows), key / fill / rim area lights scaled to
+  the model, denoising, a contrastier view transform
+- the floor is not exported: the re-exported GLB contains only the model's meshes
+
+Not done by the script (say so if asked for photorealism): image textures and UVs, decals, dirt/wear maps,
+HDRI environments, depth of field.
+
 ## Parity gate
 
 ```bash

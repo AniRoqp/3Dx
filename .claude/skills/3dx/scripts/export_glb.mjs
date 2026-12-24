@@ -25,6 +25,38 @@ const addons = {
   CSG: await import('three-bvh-csg/src/index.js'), // Brush, Evaluator, ADDITION, SUBTRACTION, INTERSECTION
 };
 
+// ---- hardware library: every fastener is its own named mesh (bolt_*, washer_*, nut_*, stud_*) ----
+// fasten(add, name, seat, dir, d, grip, opts): `seat` = point on the clamped surface under the head,
+// `dir` = unit vector from the head into the joint, d = thread diameter, grip = clamped thickness.
+// opts: { nut: true|false, washer: true|false, mat, headMat }. Faces are placed exactly (flat-on-flat).
+addons.hardware = (() => {
+  const Y = new THREE.Vector3(0, 1, 0);
+  const along = (g, p, dir) => { g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, dir.clone().normalize())); return g.translate(p.x, p.y, p.z); };
+  // geometry built along +Y from y0 to y1
+  const prism = (r, y0, y1, seg) => new THREE.CylinderGeometry(r, r, y1 - y0, seg).translate(0, (y0 + y1) / 2, 0);
+  const ringGeo = (rIn, rOut, y0, y1, seg) => new THREE.LatheGeometry([[rIn, y0], [rOut, y0], [rOut, y1], [rIn, y1], [rIn, y0]].map(([r, y]) => new THREE.Vector2(r, y)), seg);
+  const merge = (arr) => addons.BufferGeometryUtils.mergeGeometries(arr.map((g) => (g.index ? g.toNonIndexed() : g)));
+  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.35, metalness: 1 }); steel.name = 'zinc_hardware';
+  const fasten = (add, name, seat, dir, d, grip, opts = {}) => {
+    const u = dir.clone().normalize(), back = u.clone().negate(), m = opts.mat || steel;
+    const wT = opts.washer === false ? 0 : 0.16 * d, headH = 0.65 * d, nutH = 0.8 * d, af = 0.92 * d; // af = hex circumradius
+    const P = (t) => seat.clone().addScaledVector(u, t);
+    if (wT) add(`washer_${name}`, along(ringGeo(d * 0.52, d * 1.05, 0, wT, 24), seat, back), m);
+    const stick = opts.nut === false ? grip + (opts.thread ?? 1.2 * d) : grip + (opts.washer === false ? 0 : wT) + nutH + 0.35 * d; // blind: thread engagement
+    add(`bolt_${name}`, along(merge([prism(af, 0, headH, 6), prism(d * 0.5, -(stick + wT), 0.0001, 12)]), P(-wT), back), opts.headMat || m);
+    if (opts.nut !== false) {
+      if (wT) add(`washer_${name}_nut`, along(ringGeo(d * 0.52, d * 1.05, 0, wT, 24), P(grip), u), m);
+      add(`nut_${name}`, along(ringGeo(d * 0.47, af, 0, nutH, 6), P(grip + wT), u), m);
+    }
+  };
+  // stud: plain pin from p0 to p1 (threaded stud, dowel)
+  const stud = (add, name, p0, p1, d, m = steel) => {
+    const dir = p1.clone().sub(p0), len = dir.length();
+    add(`stud_${name}`, along(prism(d * 0.5, 0, len, 12), p0, dir), m);
+  };
+  return { fasten, stud, steel };
+})();
+
 // GLTFExporter needs FileReader, which Node lacks.
 globalThis.FileReader ??= class {
   readAsArrayBuffer(blob) {

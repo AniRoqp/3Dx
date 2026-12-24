@@ -35,7 +35,8 @@ brief + images ─► brief.json ─► model.mjs ─► model.glb ─► tdx ve
 | `scripts/tdx render out.glb --out DIR [--az A --el E] [--hide 'tire,rim_*'] [--only 'spring,damper_*']` | Extra views. `--hide`/`--only` take name globs and auto-zoom on what is left — the way to look **inside** an assembly. |
 | `scripts/tdx mask sheet.jpg --out refs/front --crop x,y,w,h [--rotate 270]` | Cut one view out of a reference sheet/photo and build its mask (graded backgrounds, grid lines, floor shadows). **Read the `_check.png` it writes.** |
 | `scripts/tdx diff a.glb b.glb` | Parity between Three.js export and Blender re-export. |
-| `blender -b -P scripts/blender_stage.py -- out.glb --blend x.blend --glb x_blender.glb --render DIR` | Blender stage (or `python3 scripts/blender_stage.py …` with `pip install bpy`). |
+| `scripts/tdx blind --a ref.png --b render.png --out DIR` | A/B sheet in secret order for blind judges; `key.json` holds the answer (never show it to a judge). |
+| `blender -b -P scripts/blender_stage.py -- out.glb --blend x.blend --glb x_blender.glb --render DIR [--realism]` | Blender stage (or `python3 scripts/blender_stage.py …` with `pip install bpy`). `--realism`: rounded-edge shader, cast/rubber/carbon/braid/brushed finishes by material name, floor, studio lights — shading only, geometry untouched. |
 | `node scripts/make_viewer.mjs out.glb viewer.html` | Single-file orbit viewer for the user. |
 | `scripts/selftest.sh` | Proves the toolchain works on this machine. Run it once if anything misbehaves. |
 
@@ -49,7 +50,9 @@ References — read when you reach that step:
 - `references/brief-spec.md` — full `brief.json` schema, every constraint type, how to turn prose/images into numbers
 - `references/authoring.md` — Three.js modelling recipes (lathe, extrude, tube, CSG, bevel hints), detail and naming rules
 - `references/engine.md` — what each `tdx` number means, how to read the sheets, known limits
-- `references/blender.md` — Blender stage options, finishing hints, parity rules
+- `references/blender.md` — Blender stage options, finishing hints, `--realism` studio mode, parity rules
+- `references/team-workflow.md` — **team runs for film-level detail**: lead / section builders / fresh inspectors / blind judges, `SCORE.md` pass rule, section envelopes
+- `references/assemblies.md` — **mechanical assemblies**: what counts as one part, joint recipes (flange, clevis, bushing, ball joint, saddle), the hardware library, the hardware audit
 - `examples/chair/` — a simple worked model + brief
 - `examples/suspension/` — a 58-part mechanical assembly (wheel, vented brake, double wishbone, coilover) with 69 constraints; copy its helpers and its clearance constraints for any mechanical job
 
@@ -109,7 +112,17 @@ read darker (farther), protruding things brighter.
 Gate: silhouette IoU ≥ the brief's threshold (default 0.90) on **every** reference; no `height band` hint
 above 0.03 H; all constraints still pass.
 
-**Mechanical assemblies** (engines, suspension, gearboxes, mechanisms) — extra rules:
+**Detail ladder** — state which rung the model is on in every report; do not call a lower rung "done":
+
+| Rung | Contains | Typical gate |
+|---|---|---|
+| L1 blockout | primary masses only | proportions, IoU ≥ 0.75 |
+| L2 structure | every functional part, correct joints, clearances | zero physical errors, all contact/no_intersect pass |
+| L3 form | real profiles, flanges, ribs, housings, pipes with correct routing | IoU ≥ threshold on every reference |
+| L4 hardware | every bolt, nut, washer, stud, bushing, clamp, line as its own part; flat mating faces | hardware audit clean, one `fastened` constraint per bolted joint, tolerance 0.2 mm |
+| L5 surface | bevels, cast/machined/woven finishes, lettering, wear; Blender `--realism` render reviewed against the reference | visual audit side by side |
+
+**Mechanical assemblies** (engines, suspension, gearboxes, mechanisms) — read `references/assemblies.md`, then:
 - Define the **hard points** first (joint centres, axes, mounting faces) as named vectors; build every part
   between hard points. Never position a link by eye.
 - Write a `contact` constraint for every joint and a `no_intersect` constraint for every pair that must
@@ -118,6 +131,13 @@ above 0.03 H; all constraints still pass.
 - Everything must reach the ground or the declared mounting structure through real connectors
   (brackets, bolts, bushings). Model the pick-up structure; do not hide gaps behind `allow_floating`.
 - Outer parts hide the mechanism: render inner views with `--hide` and audit those as well.
+- **One mesh = one real part.** Castings carry their own ribs and bosses; weldments are one mesh;
+  every fastener is its own mesh made with `addons.hardware.fasten` (never a decorative cylinder).
+- **Parts meet the way they are assembled**: bolted parts on a shared flat face (gap 0, overlap 0),
+  pressed parts with a 0.3 mm overlap, welded parts fused. Declare `"hardware"` and `"tolerance": 0.0002` in
+  the brief so the engine rejects buried washers, idle bolts and joints held by nothing.
+- A `buried_hardware` error means the *joint design* is wrong (a tube runs past the pivot, the bolt axis is
+  along the link, two flanges overlap). Redesign the joint; never nudge the washer.
 
 ### Round 4 — Materials
 Set base colour / roughness / metalness per part from the reference. Use `references[].color.cells` in
@@ -136,8 +156,12 @@ Re-open the original brief and images as if someone else built the model:
 Any ❌ → add a constraint that would have caught it, go back to the right round.
 Gate: table is all ✅ and `tdx verify` passes with the constraints added during the audit.
 
+**Per-part audit (assemblies, before Round 6).** From `report.json`: every part has `supported: true`;
+every non-terminal part has `mates ≥ 2`; every joint in the brief's text has a `contact` or `fastened`
+constraint that passes; `contacts[]` shows gap 0.000 for bolted faces. List any part you could not justify.
+
 ### Round 6 — Blender
-Run the Blender stage on the verified GLB, then:
+Run the Blender stage on the verified GLB (add `--realism` for the delivery render), then:
 `tdx diff model.glb model_blender.glb` (must pass) and `tdx verify model_blender.glb --spec brief.json --out out/blender`
 (must pass — same gate as Three.js). Read at least the `blender_iso.png` render. Details in `references/blender.md`.
 If Blender is not installed, say so plainly, deliver the GLB + `blender_stage.py` command, and do not
@@ -149,6 +173,17 @@ with measured numbers. State honestly what was assumed and what is still off.
 Every piece of user feedback becomes (a) a new or tightened constraint in `brief.json`, then (b) a model
 change, then a full re-verify **including all earlier constraints** so nothing regresses. Repeat until the
 user says it is right. The user's satisfaction ends the loop, not a passing report.
+
+## Choosing the scale of the run
+
+| The user wants | Run it as |
+|---|---|
+| a prop, a product, < ~40 parts | single agent, Rounds 0–7 |
+| an assembly of 40–150 parts | single agent to L4, state the rung honestly |
+| "as detailed as possible", a reference render to match, > ~150 parts | **team run** (`references/team-workflow.md`): brief inspector, one builder per section, build inspector, two blind judges per round, pass rule fixed in `SCORE.md` before round 1 |
+
+Nobody marks their own work: the agent that built a thing never issues its verdict. A blind pass means
+"ready to show the user", not "approved".
 
 ## Non-negotiable rules
 

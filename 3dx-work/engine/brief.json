@@ -1,126 +1,914 @@
 {
-  "name": "Isuzu 4JJ1-tuned 3.0 Ddi 16V quad-turbo engine",
-  "brief": "Reference sheet refs/sheet.jpg (6 views). Inline-4 diesel: teal block and head, silver valve cover with 4 black caps and a blue oil filler, silver oil pan, flywheel housing with clutch at the rear, front accessory drive with crank pulley, several pulleys, belt, alternator. Exhaust/turbo side: turbochargers on top, wastegates (purple), titanium downpipes sweeping down and rearward to one large outlet at the rear. Intake side: titanium plenum tube with 4 runners, purple blow-off valve, gold fitting, fuel rail and injection pump. Sheet is labelled QUAD-TURBO. Scale is not given: anchored to a real 4JJ1 (bore pitch ~105 mm -> block ~0.52 m long), overall height set to 0.80 m; all six views have a width:height of about 1:1.",
-  "ground_y": 0,
-  "tolerance": 0.001,
-  "allow_thin": ["cover_lettering", "oil_feed_*", "injector_line_*", "ring_gear", "clutch_fingers", "pulley_details"],
-  "thresholds": { "min_thickness": 0.004, "max_tris": 250000, "silhouette_iou": 0.85 },
-  "constraints": [
-    { "type": "range", "expr": "$scene.h", "target": 0.80, "tol_pct": 2, "note": "overall height (scale anchor)" },
-    { "type": "ratio", "a": "$scene.w", "b": "$scene.h", "min": 0.94, "max": 1.06, "note": "front/rear view W:H = 0.99" },
-    { "type": "ratio", "a": "$scene.d", "b": "$scene.h", "min": 0.97, "max": 1.09, "note": "side view L:H = 1.02-1.04" },
-    { "type": "range", "expr": "block.d", "min": 0.50, "max": 0.54, "note": "4 cylinders at ~105 mm pitch" },
-    { "type": "ratio", "a": "oil_pan.w", "b": "$scene.w", "min": 0.33, "max": 0.46, "note": "front view, measured on the mask: bottom 20% is 0.34-0.44 of the height wide (first estimate of ~half was wrong)" },
-    { "type": "relation", "kind": "above", "a": "block", "b": "oil_pan", "tol": 0.01 },
-    { "type": "relation", "kind": "above", "a": "cylinder_head", "b": "block", "tol": 0.01 },
-    { "type": "relation", "kind": "above", "a": "valve_cover", "b": "block" },
-    { "type": "relation", "kind": "contact", "a": "oil_pan", "b": "block" },
-    { "type": "relation", "kind": "contact", "a": "cylinder_head", "b": "block" },
-    { "type": "relation", "kind": "contact", "a": "valve_cover", "b": "cylinder_head" },
-    { "type": "relation", "kind": "contact", "a": "timing_cover", "b": "block" },
-    { "type": "relation", "kind": "in_front_of", "a": "crank_pulley", "b": "block", "note": "accessory drive at the front" },
-    { "type": "relation", "kind": "behind", "a": "bellhousing", "b": "block", "tol": 0.002, "note": "flywheel housing at the rear" },
-    { "type": "relation", "kind": "contact", "a": "bellhousing", "b": "block" },
-    { "type": "range", "expr": "bellhousing.h", "min": 0.38, "max": 0.44, "note": "rear view: housing ~0.5 of total width" },
-    { "type": "count", "part": "injector_cap_*", "equals": 4 },
-    { "type": "relation", "kind": "contact", "a": "injector_cap_*", "b": "valve_cover" },
-    { "type": "relation", "kind": "contact", "a": "oil_filler_cap", "b": "valve_cover" },
-    { "type": "count", "part": "cover_bolt_*", "equals": 10 },
-    { "type": "relation", "kind": "contact", "a": "cover_lettering", "b": "valve_cover", "note": "embossed ISUZU 3.0 DDI 16V / 4JJ1-TUNED" },
-    { "type": "relation", "kind": "above", "a": "cover_lettering", "b": "cylinder_head" },
-    { "type": "count", "part": "cam_cap_*", "equals": 2, "note": "two purple cam caps at the top of the timing cover (front view)" },
-    { "type": "relation", "kind": "contact", "a": "cam_cap_*", "b": "timing_cover" },
-    { "type": "count", "part": "oil_feed_*", "equals": 4, "note": "one braided feed per turbo" },
-    { "type": "count", "part": "injector_line_*", "equals": 4 },
-    { "type": "relation", "kind": "contact", "a": "ring_gear", "b": "flywheel" },
-    { "type": "relation", "kind": "contact", "a": "clutch_fingers", "b": "clutch_cover" },
-    { "type": "relation", "kind": "contact", "a": "bellhousing_ribs", "b": "bellhousing" },
-    { "type": "relation", "kind": "no_intersect", "a": "ring_gear", "b": "bellhousing", "note": "ring gear spins clear of the housing" },
-    { "type": "relation", "kind": "contact", "a": "breather_hose", "b": "valve_cover" },
-    { "type": "relation", "kind": "no_intersect", "a": "cam_cap_*", "b": "*_pulley*" },
-    { "type": "relation", "kind": "no_intersect", "a": "cam_cap_*", "b": "drive_belt" },
-    { "type": "count", "part": "*_pulley*", "min": 7, "note": "front view shows 7-8 pulleys" },
-    { "type": "relation", "kind": "contact", "a": "drive_belt", "b": "crank_pulley" },
-    { "type": "relation", "kind": "contact", "a": "drive_belt", "b": "alternator_pulley" },
-    { "type": "relation", "kind": "no_intersect", "a": "drive_belt", "b": "timing_cover", "note": "belt runs clear of the cover" },
-    { "type": "relation", "kind": "contact", "a": "alternator", "b": "block" },
-    { "type": "relation", "kind": "left_of", "a": "alternator", "b": "crank_pulley", "tol": 0.01, "note": "alternator on the turbo side (front/right/top views)" },
-    { "type": "count", "part": "turbo_?_compressor", "equals": 4, "note": "QUAD-TURBO" },
-    { "type": "count", "part": "turbo_?_turbine", "equals": 4 },
-    { "type": "count", "part": "turbo_?_scroll", "equals": 4, "note": "snail-shell turbine housings" },
-    { "type": "relation", "kind": "contact", "a": "turbo_?_scroll", "b": "turbo_?_turbine" },
-    { "type": "relation", "kind": "left_of", "a": "turbo_1_*", "b": "valve_cover", "note": "big turbo on the exhaust side" },
-    { "type": "relation", "kind": "left_of", "a": "turbo_2_*", "b": "valve_cover" },
-    { "type": "relation", "kind": "left_of", "a": "turbo_3_*", "b": "valve_cover" },
-    { "type": "relation", "kind": "right_of", "a": "turbo_4_*", "b": "valve_cover", "note": "front and rear views show one turbo on the intake side" },
-    { "type": "ratio", "a": "turbo_1_compressor.h", "b": "turbo_2_compressor.h", "min": 1.2, "max": 1.7, "note": "front turbo is clearly the largest" },
-    { "type": "relation", "kind": "contact", "a": "turbine_feed_1", "b": "turbo_1_turbine" },
-    { "type": "relation", "kind": "contact", "a": "turbine_feed_2", "b": "turbo_2_turbine" },
-    { "type": "relation", "kind": "contact", "a": "turbine_feed_3", "b": "turbo_3_turbine" },
-    { "type": "relation", "kind": "contact", "a": "turbine_feed_*", "b": "exhaust_manifold" },
-    { "type": "relation", "kind": "contact", "a": "exhaust_manifold", "b": "cylinder_head" },
-    { "type": "relation", "kind": "contact", "a": "exhaust_crossover", "b": "turbo_4_turbine" },
-    { "type": "relation", "kind": "contact", "a": "exhaust_crossover", "b": "exhaust_manifold" },
-    { "type": "relation", "kind": "contact", "a": "downpipe_1", "b": "turbo_1_turbine" },
-    { "type": "relation", "kind": "contact", "a": "downpipe_2", "b": "turbo_2_turbine" },
-    { "type": "relation", "kind": "contact", "a": "downpipe_3", "b": "turbo_3_turbine" },
-    { "type": "relation", "kind": "contact", "a": "downpipe_*", "b": "exhaust_collector" },
-    { "type": "range", "expr": "exhaust_collector.minz", "max": -0.39, "note": "outlet reaches the rear of the engine" },
-    { "type": "range", "expr": "exhaust_collector.cy", "min": 0.14, "max": 0.30, "note": "outlet low on the turbo side (rear view)" },
-    { "type": "count", "part": "wastegate_*", "equals": 3, "note": "two purple + one gold visible" },
-    { "type": "relation", "kind": "contact", "a": "downpipe_4", "b": "turbo_4_turbine" },
-    { "type": "relation", "kind": "contact", "a": "wastegate_gold", "b": "downpipe_4" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_4", "b": "intake_plenum" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_4", "b": "injection_pump" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_4", "b": "charge_pipe_4" },
-    { "type": "relation", "kind": "contact", "a": "charge_pipe_mid", "b": "turbo_3_compressor" },
-    { "type": "relation", "kind": "contact", "a": "charge_pipe_mid", "b": "turbo_2_compressor" },
-    { "type": "range", "expr": "$scene.minx", "min": -0.42, "max": -0.39, "note": "front view: left extreme at mid height (wastegate)" },
-    { "type": "range", "expr": "$scene.maxx", "min": 0.36, "max": 0.40, "note": "front view: right extreme at mid height (gold valve / BOV)" },
-    { "type": "relation", "kind": "no_intersect", "a": "charge_pipe_rear", "b": "exhaust_crossover" },
-    { "type": "count", "part": "intake_runner_*", "equals": 4 },
-    { "type": "relation", "kind": "contact", "a": "intake_runner_*", "b": "intake_plenum" },
-    { "type": "relation", "kind": "contact", "a": "intake_runner_*", "b": "cylinder_head" },
-    { "type": "relation", "kind": "right_of", "a": "intake_plenum", "b": "valve_cover", "note": "plenum on the intake side" },
-    { "type": "range", "expr": "intake_plenum.d", "min": 0.45, "max": 0.60, "note": "left view: plenum spans ~70% of the length" },
-    { "type": "relation", "kind": "contact", "a": "blow_off_valve", "b": "intake_plenum" },
-    { "type": "relation", "kind": "contact", "a": "charge_pipe_front", "b": "turbo_1_compressor" },
-    { "type": "relation", "kind": "contact", "a": "charge_pipe_front", "b": "intake_plenum" },
-    { "type": "relation", "kind": "contact", "a": "charge_pipe_rear", "b": "intake_plenum" },
-    { "type": "relation", "kind": "contact", "a": "charge_pipe_4", "b": "intake_plenum" },
-    { "type": "relation", "kind": "contact", "a": "fuel_rail", "b": "cylinder_head" },
-    { "type": "relation", "kind": "contact", "a": "injection_pump", "b": "block" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_*", "b": "block", "note": "hot pipes clear the block" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_*", "b": "bellhousing" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_*", "b": "starter_motor" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_*", "b": "engine_mount_exhaust" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_1", "b": "alternator" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_1", "b": "turbo_2_*" },
-    { "type": "relation", "kind": "no_intersect", "a": "downpipe_2", "b": "turbo_3_*" },
-    { "type": "relation", "kind": "no_intersect", "a": "turbo_1_*", "b": "valve_cover" },
-    { "type": "relation", "kind": "no_intersect", "a": "turbo_1_*", "b": "turbo_2_*" },
-    { "type": "relation", "kind": "no_intersect", "a": "turbo_2_*", "b": "turbo_3_*" },
-    { "type": "relation", "kind": "no_intersect", "a": "turbo_4_*", "b": "valve_cover" },
-    { "type": "relation", "kind": "no_intersect", "a": "turbo_4_*", "b": "intake_plenum" },
-    { "type": "relation", "kind": "no_intersect", "a": "turbo_?_compressor", "b": "exhaust_manifold" },
-    { "type": "relation", "kind": "no_intersect", "a": "exhaust_crossover", "b": "valve_cover" },
-    { "type": "relation", "kind": "no_intersect", "a": "exhaust_crossover", "b": "intake_runner_*" },
-    { "type": "relation", "kind": "no_intersect", "a": "exhaust_crossover", "b": "bellhousing" },
-    { "type": "relation", "kind": "no_intersect", "a": "exhaust_crossover", "b": "downpipe_4" },
-    { "type": "relation", "kind": "no_intersect", "a": "charge_pipe_front", "b": "*_pulley*", "note": "pipe passes above the belt drive" },
-    { "type": "relation", "kind": "no_intersect", "a": "charge_pipe_front", "b": "timing_cover" },
-    { "type": "relation", "kind": "no_intersect", "a": "charge_pipe_front", "b": "turbo_4_*" },
-    { "type": "relation", "kind": "no_intersect", "a": "charge_pipe_rear", "b": "valve_cover" },
-    { "type": "relation", "kind": "no_intersect", "a": "charge_pipe_mid", "b": "downpipe_*" },
-    { "type": "relation", "kind": "no_intersect", "a": "intake_plenum", "b": "valve_cover" },
-    { "type": "relation", "kind": "no_intersect", "a": "fuel_rail", "b": "intake_runner_*" }
+ "name": "Isuzu 4JJ1-tuned 3.0 Ddi 16V quad-turbo engine",
+ "brief": "Reference sheet refs/sheet.jpg (6 views). Inline-4 diesel: teal block and head, silver valve cover with 4 black caps and a blue oil filler, silver oil pan, flywheel housing with clutch at the rear, front accessory drive with crank pulley, several pulleys, belt, alternator. Exhaust/turbo side: turbochargers on top, wastegates (purple), titanium downpipes sweeping down and rearward to one large outlet at the rear. Intake side: titanium plenum tube with 4 runners, purple blow-off valve, gold fitting, fuel rail and injection pump. Sheet is labelled QUAD-TURBO. Scale is not given: anchored to a real 4JJ1 (bore pitch ~105 mm -> block ~0.52 m long), overall height set to 0.80 m; all six views have a width:height of about 1:1.",
+ "ground_y": 0,
+ "tolerance": 0.0002,
+ "allow_thin": [
+  "cover_lettering",
+  "oil_feed_*",
+  "injector_line_*",
+  "ring_gear",
+  "clutch_fingers",
+  "pulley_details",
+  "washer_*",
+  "nut_*",
+  "bolt_*",
+  "head_gasket",
+  "hose_clamp_*",
+  "tensioner_arm"
+ ],
+ "thresholds": {
+  "min_thickness": 0.004,
+  "max_tris": 1500000,
+  "silhouette_iou": 0.85
+ },
+ "constraints": [
+  {
+   "type": "range",
+   "expr": "$scene.h",
+   "target": 0.8,
+   "tol_pct": 2,
+   "note": "overall height (scale anchor)"
+  },
+  {
+   "type": "ratio",
+   "a": "$scene.w",
+   "b": "$scene.h",
+   "min": 0.94,
+   "max": 1.06,
+   "note": "front/rear view W:H = 0.99"
+  },
+  {
+   "type": "ratio",
+   "a": "$scene.d",
+   "b": "$scene.h",
+   "min": 0.97,
+   "max": 1.09,
+   "note": "side view L:H = 1.02-1.04"
+  },
+  {
+   "type": "range",
+   "expr": "block.d",
+   "min": 0.5,
+   "max": 0.54,
+   "note": "4 cylinders at ~105 mm pitch"
+  },
+  {
+   "type": "ratio",
+   "a": "oil_pan.w",
+   "b": "$scene.w",
+   "min": 0.33,
+   "max": 0.46,
+   "note": "front view, measured on the mask: bottom 20% is 0.34-0.44 of the height wide (first estimate of ~half was wrong)"
+  },
+  {
+   "type": "range",
+   "expr": "oil_pan.maxy",
+   "max": 0.155,
+   "note": "pan hangs under the block's pan rail (y = 0.15). Re-expressed: the block now has a rear bellhousing flange that reaches below the rail, so 'block above pan' no longer describes the drawing"
+  },
+  {
+   "type": "relation",
+   "kind": "above",
+   "a": "cylinder_head",
+   "b": "block",
+   "tol": 0.01
+  },
+  {
+   "type": "relation",
+   "kind": "above",
+   "a": "valve_cover",
+   "b": "block"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "oil_pan",
+   "b": "block"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cylinder_head",
+   "b": "block"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "valve_cover",
+   "b": "cylinder_head"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "timing_cover",
+   "b": "block"
+  },
+  {
+   "type": "relation",
+   "kind": "in_front_of",
+   "a": "crank_pulley",
+   "b": "block",
+   "note": "accessory drive at the front"
+  },
+  {
+   "type": "relation",
+   "kind": "behind",
+   "a": "bellhousing",
+   "b": "block",
+   "tol": 0.002,
+   "note": "flywheel housing at the rear"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "bellhousing",
+   "b": "block"
+  },
+  {
+   "type": "range",
+   "expr": "bellhousing.h",
+   "min": 0.38,
+   "max": 0.44,
+   "note": "rear view: housing ~0.5 of total width"
+  },
+  {
+   "type": "count",
+   "part": "injector_cap_*",
+   "equals": 4
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "injector_cap_*",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "oil_filler_cap",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cover_lettering",
+   "b": "valve_cover",
+   "note": "embossed ISUZU 3.0 DDI 16V / 4JJ1-TUNED"
+  },
+  {
+   "type": "relation",
+   "kind": "above",
+   "a": "cover_lettering",
+   "b": "cylinder_head"
+  },
+  {
+   "type": "count",
+   "part": "cam_cap_*",
+   "equals": 2,
+   "note": "two purple cam caps at the top of the timing cover (front view)"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cam_cap_*",
+   "b": "timing_cover"
+  },
+  {
+   "type": "count",
+   "part": "oil_feed_*",
+   "equals": 4,
+   "note": "one braided feed per turbo"
+  },
+  {
+   "type": "count",
+   "part": "injector_line_*",
+   "equals": 4
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "ring_gear",
+   "b": "flywheel"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "clutch_fingers",
+   "b": "clutch_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "ring_gear",
+   "b": "bellhousing",
+   "note": "ring gear spins clear of the housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "breather_hose",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "cam_cap_*",
+   "b": "*_pulley*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "cam_cap_*",
+   "b": "drive_belt"
+  },
+  {
+   "type": "count",
+   "part": "*_pulley*",
+   "min": 7,
+   "note": "front view shows 7-8 pulleys"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "drive_belt",
+   "b": "crank_pulley"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "drive_belt",
+   "b": "alternator_pulley"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "drive_belt",
+   "b": "timing_cover",
+   "note": "belt runs clear of the cover"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "alternator",
+   "b": "block"
+  },
+  {
+   "type": "relation",
+   "kind": "left_of",
+   "a": "alternator",
+   "b": "crank_pulley",
+   "tol": 0.01,
+   "note": "alternator on the turbo side (front/right/top views)"
+  },
+  {
+   "type": "count",
+   "part": "turbo_?_compressor",
+   "equals": 4,
+   "note": "QUAD-TURBO"
+  },
+  {
+   "type": "count",
+   "part": "turbo_?_turbine",
+   "equals": 4
+  },
+  {
+   "type": "count",
+   "part": "turbo_?_scroll",
+   "equals": 4,
+   "note": "snail-shell turbine housings"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "turbo_?_scroll",
+   "b": "turbo_?_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "left_of",
+   "a": "turbo_1_*",
+   "b": "valve_cover",
+   "note": "big turbo on the exhaust side"
+  },
+  {
+   "type": "relation",
+   "kind": "left_of",
+   "a": "turbo_2_*",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "left_of",
+   "a": "turbo_3_*",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "right_of",
+   "a": "turbo_4_*",
+   "b": "valve_cover",
+   "note": "front and rear views show one turbo on the intake side"
+  },
+  {
+   "type": "ratio",
+   "a": "turbo_1_compressor.h",
+   "b": "turbo_2_compressor.h",
+   "min": 1.2,
+   "max": 1.7,
+   "note": "front turbo is clearly the largest"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "turbine_feed_1",
+   "b": "turbo_1_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "turbine_feed_2",
+   "b": "turbo_2_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "turbine_feed_3",
+   "b": "turbo_3_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "turbine_feed_*",
+   "b": "exhaust_manifold"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_manifold",
+   "b": "cylinder_head"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_crossover",
+   "b": "turbo_4_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_crossover",
+   "b": "exhaust_manifold"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "downpipe_1",
+   "b": "turbo_1_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "downpipe_2",
+   "b": "turbo_2_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "downpipe_3",
+   "b": "turbo_3_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "downpipe_*",
+   "b": "exhaust_collector"
+  },
+  {
+   "type": "range",
+   "expr": "exhaust_collector.minz",
+   "max": -0.39,
+   "note": "outlet reaches the rear of the engine"
+  },
+  {
+   "type": "range",
+   "expr": "exhaust_collector.cy",
+   "min": 0.14,
+   "max": 0.3,
+   "note": "outlet low on the turbo side (rear view)"
+  },
+  {
+   "type": "count",
+   "part": "wastegate_*",
+   "equals": 3,
+   "note": "two purple + one gold visible"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "downpipe_4",
+   "b": "turbo_4_turbine"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "wastegate_gold",
+   "b": "downpipe_4"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_4",
+   "b": "intake_plenum"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_4",
+   "b": "injection_pump"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_4",
+   "b": "charge_pipe_4"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "charge_pipe_mid",
+   "b": "turbo_3_compressor"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "charge_pipe_mid",
+   "b": "turbo_2_compressor"
+  },
+  {
+   "type": "range",
+   "expr": "$scene.minx",
+   "min": -0.42,
+   "max": -0.39,
+   "note": "front view: left extreme at mid height (wastegate)"
+  },
+  {
+   "type": "range",
+   "expr": "$scene.maxx",
+   "min": 0.36,
+   "max": 0.4,
+   "note": "front view: right extreme at mid height (gold valve / BOV)"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "charge_pipe_rear",
+   "b": "exhaust_crossover"
+  },
+  {
+   "type": "count",
+   "part": "intake_runner_*",
+   "equals": 4
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "intake_runner_*",
+   "b": "intake_plenum"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "intake_runner_*",
+   "b": "cylinder_head"
+  },
+  {
+   "type": "relation",
+   "kind": "right_of",
+   "a": "intake_plenum",
+   "b": "valve_cover",
+   "note": "plenum on the intake side"
+  },
+  {
+   "type": "range",
+   "expr": "intake_plenum.d",
+   "min": 0.45,
+   "max": 0.6,
+   "note": "left view: plenum spans ~70% of the length"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "blow_off_valve",
+   "b": "intake_plenum"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "charge_pipe_front",
+   "b": "turbo_1_compressor"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "charge_pipe_front",
+   "b": "intake_plenum"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "charge_pipe_rear",
+   "b": "intake_plenum"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "charge_pipe_4",
+   "b": "intake_plenum"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "fuel_rail",
+   "b": "cylinder_head"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "injection_pump",
+   "b": "block"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_*",
+   "b": "block",
+   "note": "hot pipes clear the block"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_*",
+   "b": "bellhousing"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_*",
+   "b": "starter_motor"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_*",
+   "b": "engine_mount_exhaust"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_1",
+   "b": "alternator"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_1",
+   "b": "turbo_2_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "downpipe_2",
+   "b": "turbo_3_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "turbo_1_*",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "turbo_1_*",
+   "b": "turbo_2_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "turbo_2_*",
+   "b": "turbo_3_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "turbo_4_*",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "turbo_4_*",
+   "b": "intake_plenum"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "turbo_?_compressor",
+   "b": "exhaust_manifold"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_crossover",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_crossover",
+   "b": "intake_runner_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_crossover",
+   "b": "bellhousing"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_crossover",
+   "b": "downpipe_4"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "charge_pipe_front",
+   "b": "*_pulley*",
+   "note": "pipe passes above the belt drive"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "charge_pipe_front",
+   "b": "timing_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "charge_pipe_front",
+   "b": "turbo_4_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "charge_pipe_rear",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "charge_pipe_mid",
+   "b": "downpipe_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "intake_plenum",
+   "b": "valve_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "fuel_rail",
+   "b": "intake_runner_*"
+  },
+  {
+   "type": "fastened",
+   "a": "valve_cover",
+   "b": "cylinder_head",
+   "by": "bolt_cover_*",
+   "min": 10,
+   "note": "10 cover bolts into the head"
+  },
+  {
+   "type": "fastened",
+   "a": "oil_pan",
+   "b": "block",
+   "by": "bolt_oil_pan_*",
+   "min": 18,
+   "note": "pan rail bolts"
+  },
+  {
+   "type": "fastened",
+   "a": "timing_cover",
+   "b": "block",
+   "by": "bolt_timing_cover_*",
+   "min": 12,
+   "note": "12 of the 14 cover bolts go into the block"
+  },
+  {
+   "type": "fastened",
+   "a": "bellhousing",
+   "b": "block",
+   "by": "bolt_bellhousing_*",
+   "min": 8,
+   "note": "bellhousing to the block's rear flange"
+  },
+  {
+   "type": "fastened",
+   "a": "clutch_cover",
+   "b": "flywheel",
+   "by": "bolt_clutch_*",
+   "min": 6,
+   "note": "pressure plate to flywheel"
+  },
+  {
+   "type": "fastened",
+   "a": "engine_mount_exhaust",
+   "b": "block",
+   "by": "bolt_engine_mount_exhaust_*",
+   "min": 2,
+   "note": ""
+  },
+  {
+   "type": "fastened",
+   "a": "engine_mount_intake",
+   "b": "block",
+   "by": "bolt_engine_mount_intake_*",
+   "min": 2,
+   "note": ""
+  },
+  {
+   "type": "count",
+   "part": "bolt_crank_pulley_*",
+   "equals": 6
+  },
+  {
+   "type": "fastened",
+   "a": "timing_cover",
+   "b": "cylinder_head",
+   "by": "bolt_timing_cover_*",
+   "min": 2,
+   "note": "the top two go into the head"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "oil_pan",
+   "b": "bellhousing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "head_gasket",
+   "b": "block"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "head_gasket",
+   "b": "cylinder_head"
+  },
+  {
+   "type": "fastened",
+   "a": "exhaust_manifold",
+   "b": "cylinder_head",
+   "by": "bolt_exhaust_manifold_*",
+   "min": 8,
+   "note": "manifold flange: two fasteners per port"
+  },
+  {
+   "type": "fastened",
+   "a": "intake_flange",
+   "b": "cylinder_head",
+   "by": "bolt_intake_flange_*",
+   "min": 8,
+   "note": "intake flange: two fasteners per port"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "intake_runner_*",
+   "b": "intake_flange"
+  },
+  {
+   "type": "count",
+   "part": "vband_downpipe_*",
+   "equals": 4,
+   "note": "V-band clamp at every turbine outlet"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "vband_downpipe_*",
+   "b": "downpipe_*"
+  },
+  {
+   "type": "count",
+   "part": "hose_clamp_*",
+   "equals": 4
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "hose_clamp_*",
+   "b": "plenum_tint_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "tensioner_arm",
+   "b": "timing_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "tensioner_arm",
+   "b": "tensioner_pulley"
+  },
+  {
+   "type": "fastened",
+   "a": "tensioner_arm",
+   "b": "timing_cover",
+   "by": "bolt_tensioner_pivot",
+   "min": 1
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "tensioner_arm",
+   "b": "drive_belt"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "tensioner_arm",
+   "b": "crank_pulley"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "intake_flange",
+   "b": "fuel_rail"
+  }
+ ],
+ "references": [
+  {
+   "image": "refs/front.png",
+   "mask": "refs/front_mask.png",
+   "view": "front",
+   "fov": 20,
+   "fill_holes": true
+  },
+  {
+   "image": "refs/right.png",
+   "mask": "refs/right_mask.png",
+   "view": "left",
+   "fov": 20,
+   "fill_holes": true
+  },
+  {
+   "image": "refs/left.png",
+   "mask": "refs/left_mask.png",
+   "view": "right",
+   "fov": 20,
+   "fill_holes": true
+  },
+  {
+   "image": "refs/rear.png",
+   "mask": "refs/rear_mask.png",
+   "view": "back",
+   "fov": 20,
+   "fill_holes": true
+  },
+  {
+   "image": "refs/top.png",
+   "mask": "refs/top_mask.png",
+   "view": "top",
+   "fov": 20,
+   "fill_holes": true
+  },
+  {
+   "image": "refs/iso.png",
+   "mask": "refs/iso_mask.png",
+   "fov": 30,
+   "az": 45,
+   "el": 25,
+   "fill_holes": true,
+   "min_iou": 0.75
+  }
+ ],
+ "hardware": {
+  "bolts": [
+   "bolt_*"
   ],
-  "references": [
-    { "image": "refs/front.png", "mask": "refs/front_mask.png", "view": "front", "fov": 20, "fill_holes": true },
-    { "image": "refs/right.png", "mask": "refs/right_mask.png", "view": "left", "fov": 20, "fill_holes": true },
-    { "image": "refs/left.png", "mask": "refs/left_mask.png", "view": "right", "fov": 20, "fill_holes": true },
-    { "image": "refs/rear.png", "mask": "refs/rear_mask.png", "view": "back", "fov": 20, "fill_holes": true },
-    { "image": "refs/top.png", "mask": "refs/top_mask.png", "view": "top", "fov": 20, "fill_holes": true },
-    { "image": "refs/iso.png", "mask": "refs/iso_mask.png", "fov": 30, "az": 45, "el": 25, "fill_holes": true, "min_iou": 0.75 }
-  ]
+  "seated": [
+   "washer_*",
+   "nut_*"
+  ],
+  "max_seat_overlap": 0.0005
+ },
+ "thresholds_note": "max_tris raised from the first self-chosen budget: the delivery mesh now carries real chamfers on every edge (user asked for more detail)"
 }

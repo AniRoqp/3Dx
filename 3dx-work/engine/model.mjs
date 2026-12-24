@@ -13,7 +13,7 @@ export default function build({ THREE, addons, params }) {
   const { mergeGeometries } = addons.BufferGeometryUtils;
   const M = (color, roughness, metalness) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const mat = {
-    teal: M(0x1f8aa6, 0.45, 0.5), silver: M(0xc9ccd1, 0.35, 0.85), darkSilver: M(0x8e9298, 0.45, 0.8),
+    teal: M(0x18708a, 0.5, 0.35), silver: M(0xc9ccd1, 0.35, 0.85), darkSilver: M(0x8e9298, 0.45, 0.8),
     titan: M(0xa59d8f, 0.35, 0.85), turbine: M(0x8a7a66, 0.55, 0.8), purple: M(0x8a3fd1, 0.35, 0.6),
     gold: M(0xc9a227, 0.35, 0.8), blue: M(0x1b5fd0, 0.35, 0.6), black: M(0x151515, 0.8, 0.1),
     steel: M(0x777b80, 0.5, 0.8), clutch: M(0x4a4640, 0.6, 0.6),
@@ -24,6 +24,7 @@ export default function build({ THREE, addons, params }) {
     const m = new THREE.Mesh(geo, material);
     m.name = name; m.userData = extras; root.add(m); return m;
   };
+  const F = (name, seat, dir, d, grip, opts) => addons.hardware.fasten(add, name, seat, dir, d, grip, opts); // separate bolt_/washer_/nut_ meshes
 
   // ---------- helpers ----------
   const Y = V3(0, 1, 0), FWD = V3(0, 0, 1), BACK = V3(0, 0, -1);
@@ -102,17 +103,17 @@ export default function build({ THREE, addons, params }) {
 
   // ---------- oil pan (side profile extruded across the engine) ----------
   const panShape = new THREE.Shape();
-  [[-0.265, 0.15], [-0.265, 0.115], [-0.19, 0.10], [-0.17, 0.0], [0.12, 0.0], [0.15, 0.10], [0.215, 0.115], [0.215, 0.15]]
+  [[-0.255, 0.15], [-0.255, 0.115], [-0.19, 0.10], [-0.17, 0.0], [0.12, 0.0], [0.15, 0.10], [0.215, 0.115], [0.215, 0.15]]
     .forEach(([z, y], i) => (i ? panShape.lineTo(z, y) : panShape.moveTo(z, y)));
   const panW = 0.28;
-  add('oil_pan', mergeGeometries([
-    new THREE.ExtrudeGeometry(panShape, { depth: panW, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(panW / 2, 0, 0).toNonIndexed(),
-    box(0, 0.146, -0.025, 0.33, 0.012, 0.49).toNonIndexed(),            // flange
-  ]), mat.silver, { bevel: 0.004 });
-  { const g = [];
-    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) g.push(box(sx * (panW / 2 + 0.002), 0.05, -0.14 + i * 0.048, 0.008, 0.085, 0.006)); // sump cooling ribs
-    for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) g.push(cyl(V3(sx * 0.153, 0.138, -0.25 + i * 0.056), V3(sx * 0.153, 0.126, -0.25 + i * 0.056), 0.006, 6)); // flange bolts
-    add('oil_pan_details', merge(g), mat.silver); }
+  { const g = [
+      new THREE.ExtrudeGeometry(panShape, { depth: panW, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(panW / 2, 0, 0),
+      box(0, 0.146, -0.02, 0.33, 0.012, 0.47),                               // flange (stops short of the block's rear flange)
+    ];
+    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) g.push(box(sx * (panW / 2 + 0.002), 0.05, -0.14 + i * 0.048, 0.008, 0.085, 0.006)); // cast cooling ribs
+    add('oil_pan', merge(g), mat.silver, { bevel: 0.004 });
+    let k = 0;
+    for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) F(`oil_pan_${++k}`, V3(sx * 0.153, 0.14, -0.24 + i * 0.055), V3(0, 1, 0), 0.006, 0.012, { nut: false }); }
   add('drain_plug', cyl(V3(0.138, 0.035, 0.05), V3(0.158, 0.035, 0.05), 0.014, 6), mat.blue);
 
   // ---------- block, head, covers ----------
@@ -128,11 +129,12 @@ export default function build({ THREE, addons, params }) {
     for (let i = 0; i < 6; i++) blockParts.push(cyl(V3(sx * hw, 0.16, Z0 + 0.03 + i * 0.092), V3(sx * (hw + 0.008), 0.16, Z0 + 0.03 + i * 0.092), 0.008, 6)); // pan-rail bolts
     for (let i = 0; i < 4; i++) blockParts.push(cyl(V3(sx * hw, 0.29, Z0 + 0.11 + i * 0.10), V3(sx * (hw + 0.007), 0.29, Z0 + 0.11 + i * 0.10), 0.011, 12));  // bosses
   }
+  blockParts.push(lathe([[0.135, -0.27], [0.215, -0.27], [0.215, -0.258], [0.135, -0.258], [0.135, -0.27]], V3(0, P.CY, 0), FWD, 64)); // rear flange (bellhousing face)
   add('block', merge(blockParts), mat.teal, { bevel: 0.002 });
   add('cylinder_head', mergeGeometries([
     box(0, (P.deckY + P.headTopY) / 2, zc, 2 * hw - 0.02, P.headTopY - P.deckY, zl),
-    box(0, P.deckY + 0.004, zc, 2 * hw + 0.004, 0.008, zl + 0.004),      // head gasket line
-  ]), mat.teal);
+  ]), mat.teal, { bevel: 0.002 });
+  add('head_gasket', box(0, P.deckY, zc, 2 * hw + 0.006, 0.003, zl + 0.006), mat.steel); // clamped between block and head, proud all round
   const cw = P.coverHalfW, coverH = P.coverTopY - P.headTopY;
   { const top = P.coverTopY, g = [
       rbox(0, P.headTopY + coverH / 2 - 0.01, zc, 2 * cw, coverH + 0.02, zl - 0.01, 0.022),
@@ -150,40 +152,35 @@ export default function build({ THREE, addons, params }) {
   P.ports.forEach((z, i) => add(`injector_cap_${i + 1}`, cyl(V3(-0.028, P.coverTopY - 0.004, z), V3(-0.028, P.coverTopY + 0.016, z), 0.017, 20), mat.black));
   add('oil_filler_cap', cyl(V3(0.07, P.coverTopY - 0.004, 0.18), V3(0.07, P.coverTopY + 0.022, 0.18), 0.026, 24), mat.blue);
   let nb = 0;
-  for (const sx of [-1, 1]) for (const z of [-0.23, -0.12, 0.0, 0.12, 0.23]) {
-    add(`cover_bolt_${++nb}`, cyl(V3(sx * (cw + 0.006), P.headTopY + 0.012, z - 0.01), V3(sx * (cw + 0.006), P.headTopY + 0.026, z - 0.01), 0.007, 6), mat.steel);
-  }
+  for (const sx of [-1, 1]) for (const z of [-0.23, -0.12, 0.0, 0.12, 0.23]) F(`cover_${++nb}`, V3(sx * (cw + 0.0075), P.headTopY + 0.016, z - 0.01), V3(0, -1, 0), 0.006, 0.016, { nut: false });
   const tcZ = 0.31; // front face of the timing cover
-  add('timing_cover', rbox(0, 0.375, (Z1 + tcZ) / 2, 2 * hw - 0.01, 0.45, tcZ - Z1 + 0.01, 0.01), mat.teal);
+  { const zm = (Z1 + tcZ) / 2, zt = tcZ - Z1 + 0.01, f = zm + zt / 2;
+    add('timing_cover', merge([
+      rbox(0, 0.29, zm, 2 * hw - 0.01, 0.28, zt, 0.01),                       // lower case over the crank and gears
+      rbox(0, 0.505, zm, 0.30, 0.19, zt, 0.01),                               // narrower cam-drive tower
+      lathe([[0.05, f - 0.002], [0.072, f - 0.002], [0.072, f + 0.004], [0.05, f + 0.004], [0.05, f - 0.002]], V3(0, P.CY, 0), FWD, 40), // crank seal housing
+      ...[0, 1, 2].map((i) => box(-(0.095 + i * 0.022), 0.20 + i * 0.012, f + 0.001, 0.006, 0.09, 0.004)),   // stiffening ribs low on the case
+    ]), mat.teal, { chamfer: false }); }
 
   for (const [n, x] of [['left', -0.065], ['right', 0.065]]) add(`cam_cap_${n}`, lathe([[0, tcZ - 0.004], [0.05, tcZ - 0.004], [0.05, tcZ + 0.006], [0.04, tcZ + 0.012], [0, tcZ + 0.012]], V3(x, 0.545, 0), FWD, 40), mat.purple);
-  { const g = [];
-    for (const sx of [-1, 1]) for (let i = 0; i < 7; i++) g.push(cyl(V3(sx * (hw - 0.02), 0.18 + i * 0.062, tcZ - 0.003), V3(sx * (hw - 0.02), 0.18 + i * 0.062, tcZ + 0.006), 0.006, 6));
-    add('timing_cover_bolts', merge(g), mat.steel); }
+  { let k = 0; const front = (Z1 + tcZ) / 2 + (tcZ - Z1 + 0.01) / 2; // front face of the cover
+    for (const sx of [-1, 1]) for (let i = 0; i < 7; i++) F(`timing_cover_${++k}`, V3(sx * (0.18 + i * 0.062 > 0.41 ? 0.136 : hw - 0.02), 0.18 + i * 0.062, front), V3(0, 0, -1), 0.006, front - Z1, { nut: false }); }
 
   // ---------- flywheel housing, flywheel, clutch ----------
   const C = V3(0, P.CY, 0);
-  add('bellhousing', lathe([[0.14, -0.27], [0.20, -0.27], [0.20, -0.295], [0.193, -0.30], [0.183, -0.40], [0.170, -0.40], [0.180, -0.30], [0.14, -0.30], [0.14, -0.27]], C, FWD, 72), mat.silver);
+  { const g = [lathe([[0.14, -0.27], [0.215, -0.27], [0.215, -0.295], [0.193, -0.295], [0.183, -0.40], [0.170, -0.40], [0.180, -0.30], [0.14, -0.30], [0.14, -0.27]], C, FWD, 72)];
+    for (let i = 0; i < 14; i++) g.push(box(0, 0.188, -0.35, 0.008, 0.014, 0.095).rotateZ((i / 14) * Math.PI * 2 + 0.22).translate(0, P.CY, 0)); // cast ribs
+    add('bellhousing', merge(g), mat.silver); }
   add('flywheel', lathe([[0.03, -0.335], [0.03, -0.30], [0.162, -0.30], [0.167, -0.31], [0.167, -0.325], [0.162, -0.335], [0.03, -0.335]], C, FWD, 96), mat.steel);
-  add('clutch_cover', lathe([[0.035, -0.335], [0.155, -0.335], [0.155, -0.36], [0.12, -0.385], [0.07, -0.375], [0.035, -0.36], [0.035, -0.335]], C, FWD, 64), mat.clutch);
+  add('clutch_cover', lathe([[0.035, -0.335], [0.165, -0.335], [0.165, -0.345], [0.150, -0.345], [0.150, -0.36], [0.12, -0.385], [0.07, -0.375], [0.035, -0.36], [0.035, -0.335]], C, FWD, 64), mat.clutch);
   add('clutch_hub', lathe([[0, -0.33], [0.036, -0.33], [0.036, -0.365], [0.02, -0.375], [0, -0.375]], C, FWD, 32), mat.steel);
-  { const ribs = [], teeth = [], fingers = [], pb = [];
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2;
-      ribs.push(box(0, 0.188, -0.35, 0.008, 0.014, 0.095).rotateZ(a).translate(0, P.CY, 0)); }
-    for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2;
-      teeth.push(box(0, 0.168, -0.3175, 0.007, 0.008, 0.013).rotateZ(a).translate(0, P.CY, 0)); }
-    for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2;
-      fingers.push(box(0, 0.068, -0.378, 0.011, 0.062, 0.005).rotateZ(a).translate(0, P.CY, 0)); }
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3;
-      pb.push(cyl(V3(0.142 * Math.cos(a), P.CY + 0.142 * Math.sin(a), -0.358), V3(0.142 * Math.cos(a), P.CY + 0.142 * Math.sin(a), -0.37), 0.007, 6)); }
-    add('bellhousing_ribs', merge(ribs), mat.silver);
+  { const teeth = [], fingers = [];
+    for (let i = 0; i < 72; i++) teeth.push(box(0, 0.166, -0.3175, 0.007, 0.008, 0.013).rotateZ((i / 72) * Math.PI * 2).translate(0, P.CY, 0));
+    for (let i = 0; i < 18; i++) fingers.push(box(0, 0.068, -0.378, 0.011, 0.062, 0.005).rotateZ((i / 18) * Math.PI * 2).translate(0, P.CY, 0));
     add('ring_gear', merge(teeth), mat.steel);
     add('clutch_fingers', merge(fingers), mat.steel);
-    add('clutch_bolts', merge(pb), mat.steel); }
-  for (let i = 0; i < 8; i++) { // bellhousing bolts
-    const a = (i / 8) * Math.PI * 2 + 0.2, x = 0.19 * Math.cos(a), y = P.CY + 0.19 * Math.sin(a);
-    add(`bell_bolt_${i + 1}`, cyl(V3(x, y, -0.296), V3(x, y, -0.31), 0.008, 6), mat.steel);
-  }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; F(`clutch_${i + 1}`, V3(0.158 * Math.cos(a), P.CY + 0.158 * Math.sin(a), -0.345), V3(0, 0, 1), 0.006, 0.01, { nut: false }); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.2; F(`bellhousing_${i + 1}`, V3(0.205 * Math.cos(a), P.CY + 0.205 * Math.sin(a), -0.295), V3(0, 0, 1), 0.008, 0.025, { nut: false }); } }
 
   // ---------- front accessory drive ----------
   const pz0 = tcZ - 0.004, beltZ0 = 0.328, beltZ1 = 0.348;
@@ -214,19 +211,17 @@ export default function build({ THREE, addons, params }) {
     const shape = (g) => (holes ? windowed(g, x, y, r) : g);
     add(name, shape(lathe([ // shaft boss -> web -> grooved rim -> recessed face
       [0, pz0], [r * 0.32, pz0], [r * 0.32, beltZ0 - 0.006], [r, beltZ0 - 0.006], [r, beltZ0], [r - 0.004, beltZ0 + 0.003],
-      [r - 0.004, beltZ1 - 0.003], [r, beltZ1], [r, zf - 0.004], [r - 0.006, zf], [r * 0.72, zf], [r * 0.66, zf - 0.012],
+      ...Array.from({ length: 5 }, (_, i) => [[r - 0.0025, beltZ0 + 0.0044 + i * 0.0028], [r - 0.004, beltZ0 + 0.0058 + i * 0.0028]]).flat(), // multi-V ribs
+      [r, beltZ1], [r, zf - 0.004], [r - 0.006, zf], [r * 0.72, zf], [r * 0.66, zf - 0.012],
       [r * 0.3, zf - 0.012], [r * 0.24, zf], [0, zf],
     ], o, FWD, 48)), m);
   }
-  { // hub bolts on the crank damper, spoke windows hinted by raised bosses on the upper pulleys
-    const g = [];
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.push(cyl(V3(0.03 * Math.cos(a), P.CY + 0.03 * Math.sin(a), 0.385), V3(0.03 * Math.cos(a), P.CY + 0.03 * Math.sin(a), 0.396), 0.006, 6)); }
-    add('pulley_details', merge(g), mat.darkSilver); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; F(`crank_pulley_${i + 1}`, V3(0.036 * Math.cos(a), P.CY + 0.036 * Math.sin(a), 0.388), V3(0, 0, -1), 0.006, 0.03, { nut: false }); }
   { // serpentine belt: convex hull around the driven pulleys, 5 mm thick
     const hull = (off) => {
       const pts = [];
       for (const [, x, y, r, , , on] of pulleys) if (on) for (let k = 0; k < 40; k++) {
-        const a = (k / 40) * Math.PI * 2; pts.push([x + (r - 0.004 + off) * Math.cos(a), y + (r - 0.004 + off) * Math.sin(a)]);
+        const a = (k / 40) * Math.PI * 2; pts.push([x + (r - 0.0025 + off) * Math.cos(a), y + (r - 0.0025 + off) * Math.sin(a)]);
       }
       pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -235,11 +230,18 @@ export default function build({ THREE, addons, params }) {
       for (const p of pts.reverse()) { while (up.length > 1 && cr(up.at(-2), up.at(-1), p) <= 0) up.pop(); up.push(p); }
       return lo.slice(0, -1).concat(up.slice(0, -1));
     };
-    const outer = hull(0.005), inner = hull(0.0005);
+    const outer = hull(0.005), inner = hull(-0.0003); // belt back sits 0.3 mm into the groove floor
     const s = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, y)));
     s.holes.push(new THREE.Path(inner.reverse().map(([x, y]) => new THREE.Vector2(x, y))));
-    add('drive_belt', new THREE.ExtrudeGeometry(s, { depth: beltZ1 - beltZ0 - 0.008, bevelEnabled: false }).translate(0, 0, beltZ0 + 0.004), mat.black);
+    add('drive_belt', new THREE.ExtrudeGeometry(s, { depth: beltZ1 - beltZ0 - 0.0064, bevelEnabled: false }).translate(0, 0, beltZ0 + 0.0032), mat.black);
   }
+  { const f = (Z1 + tcZ) / 2 + (tcZ - Z1 + 0.01) / 2; // cover front face
+    const tp = V3(0.078, 0.345, 0), pv = V3(0.125, 0.272, 0), len = tp.distanceTo(pv); // pulley centre -> pivot, clear of the cover bolts
+    add('tensioner_arm', merge([
+      box(0, 0, 0, len, 0.022, 0.006).rotateZ(Math.atan2(pv.y - tp.y, pv.x - tp.x)).translate((tp.x + pv.x) / 2, (tp.y + pv.y) / 2, f + 0.003),
+      cyl(V3(tp.x, tp.y, f), V3(tp.x, tp.y, f + 0.006), 0.02, 20), cyl(V3(pv.x, pv.y, f), V3(pv.x, pv.y, f + 0.006), 0.016, 20),
+    ]), mat.darkSilver);
+    F('tensioner_pivot', V3(pv.x, pv.y, f + 0.006), V3(0, 0, -1), 0.008, 0.006, { nut: false }); }
   const finned = (r, z0, z1, n) => { // ribbed cylindrical case profile
     const loop = [[0, z0]];
     for (let i = 0; i < n; i++) {
@@ -266,6 +268,7 @@ export default function build({ THREE, addons, params }) {
     add(`engine_mount_${side}`, mergeGeometries([
       box(sx * (hw + 0.03), 0.275, 0.04, 0.06, 0.07, 0.10), box(sx * (hw + 0.045), 0.235, 0.04, 0.05, 0.03, 0.08),
     ]), mat.darkSilver, { bevel: 0.003 });
+    for (const dz of [-0.03, 0.03]) F(`engine_mount_${side}_${dz < 0 ? 'rear' : 'front'}`, V3(sx * (hw + 0.06), 0.285, 0.04 + dz), V3(-sx, 0, 0), 0.010, 0.06, { nut: false });
     add(`mount_rubber_${side}`, cyl(V3(sx * (hw + 0.042), 0.17, 0.04), V3(sx * (hw + 0.042), 0.222, 0.04), 0.03, 24), mat.black);
   }
   add('injection_pump', mergeGeometries([
@@ -334,8 +337,12 @@ export default function build({ THREE, addons, params }) {
   const logX = -0.215, logY = 0.50;
   add('exhaust_manifold', mergeGeometries([
     cyl(V3(logX, logY, -0.225), V3(logX, logY, 0.225), 0.026, 24),
+    box(-hw + 0.004, 0.555, zc, 0.012, 0.06, zl - 0.03),                    // port flange plate, flat on the head
     ...P.ports.map((z) => tube([V3(-hw + 0.016, 0.555, z), V3(-0.185, 0.548, z), V3(logX, logY + 0.004, z)], 0.021, 14).toNonIndexed()),
   ].map((g) => g.index ? g.toNonIndexed() : g)), mat.turbine);
+  { let k = 0; for (const z of P.ports) for (const dz of [-0.034, 0.034]) F(`exhaust_manifold_${++k}`, V3(-hw - 0.002, 0.555, z + dz), V3(1, 0, 0), 0.008, 0.012, { nut: false }); }
+  add('intake_flange', box(hw - 0.004, 0.5575, zc, 0.012, 0.055, zl - 0.03), mat.darkSilver);
+  { let k = 0; for (const z of P.ports) for (const dz of [-0.034, 0.034]) F(`intake_flange_${++k}`, V3(hw + 0.002, 0.5575, z + dz), V3(-1, 0, 0), 0.008, 0.012, { nut: false }); }
   [T1, T2, T3].forEach((t, i) => add(`turbine_feed_${i + 1}`,
     tube([V3(logX, logY + 0.01, t.turbineC.z), V3(logX - 0.02, (logY + t.turbineC.y - 0.8 * t.s) / 2, t.turbineC.z), V3(t.turbineC.x, t.turbineC.y - 0.62 * t.s, t.turbineC.z)], 0.022, 14), mat.turbine));
   const col = V3(-0.27, 0.21, -0.33);
@@ -358,7 +365,7 @@ export default function build({ THREE, addons, params }) {
   add('exhaust_crossover', tube([V3(logX, logY, -0.21), V3(-0.20, 0.57, -0.295), V3(0.0, 0.585, -0.30), V3(0.17, 0.60, -0.295),
     V3(0.212, 0.645, -0.20), V3(0.212, 0.640, 0.10), V3(0.214, 0.652, 0.148), V3(0.215, 0.672, T4.turbineC.z)], 0.018, 14), mat.turbine);
   // turbo 4 dumps over the plenum and down the intake side; gold external wastegate on it
-  add('downpipe_4', pipe([T4.outlet, V3(0.235, 0.716, 0.095), V3(0.30, 0.715, 0.07), V3(0.364, 0.647, 0.06), V3(0.36, 0.50, 0.05), V3(0.335, 0.405, 0.035), V3(0.275, 0.378, 0.025), V3(0.225, 0.385, 0.02)], 0.025), mat.titan);
+  add('downpipe_4', pipe([T4.outlet, V3(0.235, 0.716, 0.095), V3(0.30, 0.715, 0.07), V3(0.3655, 0.650, 0.06), V3(0.36, 0.50, 0.05), V3(0.335, 0.405, 0.035), V3(0.275, 0.378, 0.025), V3(0.225, 0.385, 0.02)], 0.023), mat.titan);
   add('wastegate_gold', mergeGeometries([
     cyl(V3(0.36, 0.50, 0.05), V3(0.36, 0.50, 0.11), 0.014, 16), cyl(V3(0.36, 0.50, 0.105), V3(0.36, 0.50, 0.15), 0.026, 24),
   ]), mat.gold);
@@ -368,6 +375,18 @@ export default function build({ THREE, addons, params }) {
   // two-stage link: turbo 2's compressor feeds turbo 3's inlet
   add('charge_pipe_mid', tube([V3(-0.30, 0.66, 0.03), V3(-0.335, 0.70, -0.03), V3(-0.305, 0.705, -0.08), V3(-0.277, 0.66, -0.125)], 0.013, 12), mat.titan);
   add('charge_pipe_4', tube([V3(0.25, 0.68, 0.20), V3(0.285, 0.655, 0.195), V3(0.297, 0.635, 0.19)], 0.016, 14), mat.titan);
+  // ---------- clamps ----------
+  const vband = (name, c, R) => add(name, merge([
+    new THREE.TorusGeometry(R, 0.005, 10, 40).translate(c.x, c.y, c.z),
+    box(c.x, c.y + R + 0.006, c.z, 0.012, 0.012, 0.014), cyl(V3(c.x - 0.014, c.y + R + 0.006, c.z), V3(c.x + 0.014, c.y + R + 0.006, c.z), 0.0035, 8),
+  ]), mat.steel);
+  [[T1, 0.034], [T2, 0.027], [T3, 0.03], [T4, 0.023]].forEach(([t, pr], i) => vband(`vband_downpipe_${i + 1}`, t.outlet, Math.max(0.40 * t.s, pr) + 0.002));
+  const hoseClamp = (name, c, R) => add(name, merge([
+    new THREE.TorusGeometry(R, 0.0022, 6, 36).translate(c.x, c.y, c.z), box(c.x, c.y + R + 0.003, c.z, 0.012, 0.007, 0.008),
+  ]), mat.steel);
+  hoseClamp('hose_clamp_plenum_front_a', V3(plX, plY, 0.282), plR + 0.0035); hoseClamp('hose_clamp_plenum_front_b', V3(plX, plY, 0.305), plR + 0.0035);
+  hoseClamp('hose_clamp_plenum_rear_a', V3(plX, plY, -0.205), plR + 0.0035); hoseClamp('hose_clamp_plenum_rear_b', V3(plX, plY, -0.182), plR + 0.0035);
+
   // ---------- finishing detail ----------
   mat.tint = M(0x5b4bd6, 0.3, 0.9); mat.braid = M(0x8f949a, 0.5, 0.7); mat.red = M(0xc0222b, 0.4, 0.5);
   // heat-tinted titanium at the plenum ends and the front crossover (blue/purple in the reference)
@@ -386,5 +405,8 @@ export default function build({ THREE, addons, params }) {
   add('dipstick', merge([tube([V3(-hw + 0.01, 0.20, 0.13), V3(-hw - 0.03, 0.30, 0.135), V3(-hw - 0.028, 0.45, 0.14), V3(-hw - 0.02, 0.535, 0.14)], 0.005, 8),
     new THREE.TorusGeometry(0.012, 0.0045, 8, 20).rotateY(Math.PI / 2).translate(-hw - 0.02, 0.549, 0.14)]), mat.gold);
   add('breather_hose', tube([V3(0.09, P.coverTopY - 0.01, -0.20), V3(0.11, P.coverTopY + 0.02, -0.215), V3(0.19, 0.70, -0.235), V3(0.265, 0.655, -0.20), V3(plX - 0.02, plY + 0.02, -0.15)], 0.009, 10), mat.black);
+  // material names drive the surface finish in the Blender stage (cast_*, rubber_*, carbon_*, braid_*, brushed_*)
+  const FIN = { teal: 'cast', silver: 'cast', darkSilver: 'cast', turbine: 'cast', black: 'rubber', braid: 'braid', titan: 'brushed', steel: 'brushed', clutch: 'cast' };
+  for (const [k, m] of Object.entries(mat)) m.name = (FIN[k] ? FIN[k] + '_' : '') + k;
   return root;
 }

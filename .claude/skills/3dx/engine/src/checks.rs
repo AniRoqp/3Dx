@@ -338,6 +338,7 @@ impl Analysis {
                         "watertight": p.stats.watertight,
                         "volume": if p.stats.watertight { json!(p.stats.volume.abs()) } else { Value::Null },
                         "thickness": {"min": r5(p.thick.min), "p05": r5(p.thick.p05), "median": r5(p.thick.median), "open_ratio": r3(p.thick.open_ratio)},
+                        "mates": self.pairs.iter().filter(|q| (q.a == i || q.b == i) && (q.dist <= self.tol || q.crossing || q.a_in_b > 0.0 || q.b_in_a > 0.0)).count(),
                         "grounded": self.grounded[i],
                         "supported": self.supported[i],
                     })
@@ -478,6 +479,52 @@ impl Analysis {
                 }
             }
         }
+        // ---- hardware audit: bolts must clamp something, washers/nuts must sit ON a surface ----
+        let hw = &spec["hardware"];
+        if hw.is_object() {
+            let is = |key: &str, n: &str| hw[key].as_array().map(|a| a.iter().any(|v| v.as_str().map(|p| glob(p, n)).unwrap_or(false))).unwrap_or(false);
+            let max_seat = hw["max_seat_overlap"].as_f64().unwrap_or(0.0005) as f32;
+            let touching = |q: &Pair| q.dist <= self.tol || q.crossing || q.a_in_b > 0.0 || q.b_in_a > 0.0;
+            for (i, p) in self.parts.iter().enumerate() {
+                let n = &p.name;
+                let (bolt, seated) = (is("bolts", n), is("seated", n));
+                if !bolt && !seated {
+                    continue;
+                }
+                let mates: Vec<&Pair> = self.pairs.iter().filter(|q| (q.a == i || q.b == i) && touching(q)).collect();
+                let other = |q: &Pair| if q.a == i { q.b } else { q.a };
+                let structural = mates.iter().filter(|q| { let o = &self.parts[other(q)].name; !is("bolts", o) && !is("seated", o) }).count();
+                if mates.len() < 2 {
+                    out.push(Issue {
+                        severity: "error",
+                        code: "loose_hardware",
+                        message: format!("'{n}' touches {} part(s): a fastener must bear on at least two (what it clamps, its washer or nut)", mates.len()),
+                        fix: "seat it: put the head/washer face exactly on the clamped surface and run the shank through to the nut or the threaded part".into(),
+                    });
+                }
+                if bolt && structural == 0 {
+                    out.push(Issue {
+                        severity: "error",
+                        code: "idle_fastener",
+                        message: format!("'{n}' does not pass through or into any structural part"),
+                        fix: "move it onto the joint it is supposed to hold, or delete it".into(),
+                    });
+                }
+                if seated {
+                    for q in &mates {
+                        let o = &self.parts[other(q)].name;
+                        if !is("bolts", o) && !is("seated", o) && q.depth > max_seat {
+                            out.push(Issue {
+                                severity: "error",
+                                code: "buried_hardware",
+                                message: format!("'{n}' is sunk {:.2} mm into '{o}' (allowed {:.2} mm): washers and nuts sit on the surface", q.depth * 1000.0, max_seat * 1000.0),
+                                fix: format!("move '{n}' out along the bolt axis by {:.2} mm", (q.depth - max_seat * 0.5) * 1000.0),
+                            });
+                        }
+                    }
+                }
+            }
+        }
         if spec["stability"].as_bool() != Some(false) {
             match self.stability_margin {
                 Some(m) if m < 0.0 => out.push(Issue {
@@ -571,6 +618,55 @@ impl Analysis {
                     if let Some(mn) = c["min"].as_u64() {
                         if n < mn {
                             fail(format!("found {n} parts matching '{}', need at least {mn}", c["part"].as_str().unwrap_or("")), "add the missing parts".into(), &mut issues);
+                        }
+                    }
+                }
+                "envelope" => {
+                    // every matched part must stay inside the section's box
+                    let ids = self.select(c["part"].as_str().unwrap_or(""));
+                    let v3 = |k: &str| -> Option<Vec3> {
+                        let a = c[k].as_array()?;
+                        Some(Vec3::new(a.first()?.as_f64()? as f32, a.get(1)?.as_f64()? as f32, a.get(2)?.as_f64()? as f32))
+                    };
+                    match (ids.is_empty(), v3("min"), v3("max")) {
+                        (true, _, _) => fail("no part matches".into(), "fix the part name".into(), &mut issues),
+                        (_, Some(lo), Some(hi)) => {
+                            let tol = c["tol"].as_f64().map(|v| v as f32).unwrap_or(self.tol);
+                            let (mut worst, mut who, mut axis) = (0f32, String::new(), "");
+                            for i in &ids {
+                                let b = &self.parts[*i].stats.bb;
+                                for k in 0..3 {
+                                    for (d, nm) in [(lo[k] - b.min[k], ["-x", "-y", "-z"][k]), (b.max[k] - hi[k], ["+x", "+y", "+z"][k])] {
+                                        if d > worst {
+                                            worst = d;
+                                            who = self.parts[*i].name.clone();
+                                            axis = nm;
+                                        }
+                                    }
+                                }
+                            }
+                            measured = json!(r5(worst));
+                            if worst > tol {
+                                fail(format!("'{who}' sticks {worst:.5} out of the section envelope on the {axis} side"), format!("pull it back inside by {worst:.5}, or the envelope in the brief is wrong (then say so)"), &mut issues);
+                            }
+                        }
+                        _ => fail("envelope needs \"min\": [x,y,z] and \"max\": [x,y,z]".into(), String::new(), &mut issues),
+                    }
+                }
+                "fastened" => {
+                    // some part of a and some part of b are both touched by >= min fasteners matching `by`
+                    let (ia, ib) = (self.select(c["a"].as_str().unwrap_or("")), self.select(c["b"].as_str().unwrap_or("")));
+                    let by = self.select(c["by"].as_str().unwrap_or(""));
+                    let need = c["min"].as_u64().unwrap_or(1) as usize;
+                    if ia.is_empty() || ib.is_empty() || by.is_empty() {
+                        fail(format!("no part matches '{}'", if ia.is_empty() { c["a"].as_str().unwrap_or("") } else if ib.is_empty() { c["b"].as_str().unwrap_or("") } else { c["by"].as_str().unwrap_or("") }), "fix the part name / add the fasteners".into(), &mut issues);
+                    } else {
+                        let touches = |f: usize, set: &[usize]| set.iter().any(|x| *x != f && self.pair(f, *x).map(|q| q.dist <= self.tol || q.crossing || q.a_in_b > 0.0 || q.b_in_a > 0.0).unwrap_or(false));
+                        let n = by.iter().filter(|f| touches(**f, &ia) && touches(**f, &ib)).count();
+                        measured = json!(n);
+                        if n < need {
+                            fail(format!("'{}' and '{}' are joined by {n} fastener(s) matching '{}', need {need}", c["a"].as_str().unwrap_or(""), c["b"].as_str().unwrap_or(""), c["by"].as_str().unwrap_or("")),
+                                 "each fastener must touch both parts: head (or washer) on one, shank or nut on the other".into(), &mut issues);
                         }
                     }
                 }

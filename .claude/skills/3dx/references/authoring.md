@@ -76,6 +76,13 @@ Real objects have **no perfectly sharp edges**: give visible edges a radius (rou
 or `userData.bevel` for Blender). Thickness tells material: sheet metal 1–3 mm, plastic shells 2–4 mm,
 furniture boards 15–40 mm, ceramic 4–8 mm, glass 3–6 mm.
 
+## Hardware and material finishes
+
+- `addons.hardware.fasten(add, name, seat, dir, d, grip, opts)` / `addons.hardware.stud(...)` — every bolt,
+  washer, nut and stud as its own mesh, placed flat on the clamped face. See `assemblies.md`.
+- Name materials by finish so the Blender stage can dress them: `mat.name = 'cast_block'`,
+  `'brushed_billet'`, `'rubber_hose'`, `'carbon_shaft'`, `'braid_line'`. Unprefixed names stay plain.
+
 ## Hints for the Blender stage (`mesh.userData`)
 
 ```js
@@ -83,6 +90,7 @@ mesh.userData = { bevel: 0.003 };        // Bevel modifier of 3 mm + weighted no
 mesh.userData = { subdivision: 2 };      // Subdivision Surface, smooth shading
 mesh.userData = { smooth: true };        // smooth shading only
 mesh.userData = { solidify: 0.002 };     // give an open surface 2 mm of thickness
+mesh.userData = { chamfer: false };      // --realism: leave this part un-chamfered (use when the delivery verify reports open_mesh)
 ```
 
 They travel inside the GLB as glTF extras and become Blender custom properties.

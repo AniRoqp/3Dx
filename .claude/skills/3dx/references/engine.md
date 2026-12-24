@@ -25,7 +25,7 @@ re-frames the camera on it. Checks are never affected by `--hide`; it is purely 
 
 - `scene`: overall `size_whd`, bounds, `center_of_mass`, `stability_margin` (metres the centre of mass
   lies inside the ground-contact polygon; negative = tips over; null = point/line contact).
-- `parts[]`: `size_whd`, `center`, `min`, `max`, `tris`, `watertight`, `volume`,
+- `parts[]`: `mates` (how many parts it touches), `size_whd`, `center`, `min`, `max`, `tris`, `watertight`, `volume`,
   `thickness {min, p05, median, open_ratio}`, `grounded`, `supported`.
 - `contacts[]`: touching/overlapping pairs with `gap`, `overlap_depth`, `crossing`, `a_inside_b`.
 - `constraints[]`: `pass` and the `measured` value for each brief constraint.
@@ -43,6 +43,13 @@ re-frames the camera on it. Checks are never affected by `--hide`; it is purely 
   names its members and the closest gap to the rest of the model — the one place to fix.
 - **Merged solids**: a part made by merging overlapping closed pieces is measured as their union (signed
   crossing count along rays), so buried faces do not produce false thin walls.
+- **Hardware audit**: for parts matching `hardware.bolts` / `hardware.seated`: number of touching parts,
+  whether a structural part is among them, and how deep washers/nuts sit inside non-hardware parts.
+  Flat faces placed at the same coordinate measure a gap of exactly 0; the audit therefore works at the
+  0.2 mm tolerance used for assemblies.
+- **Contact precision**: distances are measured from up to 4000 surface samples per part to the other
+  part's triangles. On tessellated curves (a 20-segment cylinder of 20 mm radius is up to 0.25 mm inside
+  the true circle) a nominal touch can read as a gap — hence the 0.3 mm press overlap rule for curved fits.
 - **Thickness**: rays cast inward from ~1500 surface samples per part; `p05` is compared with
   `min_thickness`, so one sliver does not fail a part but a thin wall does. Wedges and cone tips
   legitimately taper to zero — judge those by `median`.

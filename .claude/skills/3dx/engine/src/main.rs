@@ -27,6 +27,8 @@ commands
   verify  <glb> --spec brief.json --out DIR
                                     everything: check + render + all references; writes report.json
   diff    <a.glb> <b.glb> [--tol T] parity between two exports (e.g. Three.js vs Blender)
+  blind   --a IMG --b IMG --out DIR  side-by-side sheet with the two images in secret order (labels 1 / 2)
+            [--seed N]              for judges who must not know which is the reference; key.json holds the answer
   mask    <image> --out PREFIX      cut one view out of a reference sheet / photo and build its mask
             [--crop x,y,w,h] [--rotate 90|180|270] [--tol 30] [--open 1] [--close 3] [--keep-all]
                                     writes PREFIX.png, PREFIX_mask.png, PREFIX_check.png (review this!)
@@ -115,6 +117,9 @@ fn run(a: &Args) -> Result<bool, String> {
     }
     if cmd == "mask" {
         return make_mask(a);
+    }
+    if cmd == "blind" {
+        return blind_sheet(a);
     }
     let path = a.pos.get(1).ok_or(format!("missing <model.glb>\n\n{USAGE}"))?;
     let mut scene = glb::load(path)?;
@@ -427,5 +432,34 @@ fn make_mask(a: &Args) -> Result<bool, String> {
     print(&json!({"image": format!("{prefix}.png"), "mask": format!("{prefix}_mask.png"), "check": format!("{prefix}_check.png"),
         "size": [w, h], "foreground_cover": refcmp::r3(cover),
         "note": "open the check image: red tint = treated as background. Re-run with a different --tol/--crop if the object is cut or background leaks in."}));
+    Ok(true)
+}
+
+fn blind_sheet(a: &Args) -> Result<bool, String> {
+    let dir = out_dir(a)?;
+    let h = 640u32;
+    let load = |k: &str| -> Result<image::RgbImage, String> {
+        let p = a.need(k)?;
+        let im = image::open(p).map_err(|e| format!("cannot open {p}: {e}"))?.to_rgb8();
+        let w = (im.width() as f32 * h as f32 / im.height() as f32).round().max(1.0) as u32;
+        Ok(image::imageops::resize(&im, w, h, image::imageops::FilterType::Triangle))
+    };
+    let (ia, ib) = (load("a")?, load("b")?);
+    // order from a seed (or, by default, from the image bytes) so a judge cannot infer it from the command
+    let seed = match a.s("seed") {
+        Some(v) => v.parse::<u64>().map_err(|_| "--seed expects an integer")?,
+        None => ia.as_raw().iter().chain(ib.as_raw().iter()).step_by(97).fold(1469598103934665603u64, |h, b| (h ^ *b as u64).wrapping_mul(1099511628211)),
+    };
+    let a_first = (seed ^ (seed >> 17) ^ (seed >> 31)) & 1 == 0;
+    let (l, r) = if a_first { (&ia, &ib) } else { (&ib, &ia) };
+    let mut sheet = Rgb::new((l.width() + r.width() + 12) as usize, h as usize + 34, [24, 24, 24]);
+    sheet.blit(&Rgb::from(l.width() as usize, h as usize, l.as_raw().clone()), 0, 34);
+    sheet.blit(&Rgb::from(r.width() as usize, h as usize, r.as_raw().clone()), l.width() as usize + 12, 34);
+    sheet.text(8, 8, "1", 3, [255, 255, 255]);
+    sheet.text(l.width() as usize + 20, 8, "2", 3, [255, 255, 255]);
+    sheet.save(&format!("{dir}/blind_sheet.png"))?;
+    let key = json!({"1": if a_first { "a" } else { "b" }, "2": if a_first { "b" } else { "a" }, "a": a.need("a")?, "b": a.need("b")?});
+    std::fs::write(format!("{dir}/key.json"), serde_json::to_string_pretty(&key).unwrap()).map_err(|e| e.to_string())?;
+    print(&json!({"sheet": format!("{dir}/blind_sheet.png"), "key": format!("{dir}/key.json"), "note": "give judges ONLY the sheet; do not read the key into a judge's prompt"}));
     Ok(true)
 }

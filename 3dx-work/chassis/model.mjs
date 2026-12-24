@@ -25,6 +25,7 @@ export default function build({ THREE, addons, params }) {
   root.name = 'rolling_chassis';
   const add = (name, geo, material, extras = {}) => { const m = new THREE.Mesh(geo, material); m.name = name; m.userData = extras; root.add(m); return m; };
   const side = (sx) => (sx < 0 ? 'left' : 'right');
+  const F = (name, seat, dir, d, grip, opts) => addons.hardware.fasten(add, name, seat, dir, d, grip, opts); // separate bolt_/washer_/nut_ meshes
 
   // ---------- helpers ----------
   const Y = V3(0, 1, 0), FWD = V3(0, 0, 1), XA = V3(1, 0, 0);
@@ -86,10 +87,10 @@ export default function build({ THREE, addons, params }) {
     return tube(h, wire, 8, coils * 40);
   };
   // coilover between a lower eye point and a top mount point; returns nothing, adds parts with a name prefix
-  const coilover = (prefix, lo, hi, sc = 1) => {
+  const coilover = (prefix, lo, hi, sc = 1, eye = null) => {
     const u = hi.clone().sub(lo), L = u.length(); u.normalize();
     const at = (s) => lo.clone().addScaledVector(u, s * L);
-    const eyeAxis = Math.abs(u.z) < 0.5 ? FWD : XA;
+    const eyeAxis = eye || FWD;
     add(`${prefix}_lower_eye`, cyl(lo.clone().addScaledVector(eyeAxis, -0.02), lo.clone().addScaledVector(eyeAxis, 0.02), 0.019 * sc), mat.steel);
     add(`${prefix}_body`, cyl(at(0.02), at(0.60), 0.026 * sc, 28), mat.shock);
     add(`${prefix}_rod`, cyl(at(0.59), at(1.0), 0.009 * sc, 14), mat.chrome);
@@ -146,7 +147,7 @@ export default function build({ THREE, addons, params }) {
   for (const sx of [-1, 1]) sub.push(box(sx * 0.36, 0.325, FZ, 0.06, 0.06, 0.42));
   add('front_subframe', merge(sub), mat.frame, { bevel: 0.003 });
   // gearbox crossmember: dropped, with a mount pad
-  add('crossmember_gearbox', merge([beam(V3(-0.44, 0.25, 0.45), V3(0.44, 0.25, 0.45), 0.06, 0.05), box(-0.44, 0.31, 0.45, 0.06, 0.09, 0.06), box(0.44, 0.31, 0.45, 0.06, 0.09, 0.06)]), mat.frame, { bevel: 0.003 });
+  add('crossmember_gearbox', merge([beam(V3(-0.44, 0.24, 0.45), V3(0.44, 0.24, 0.45), 0.06, 0.05), box(-0.44, 0.31, 0.45, 0.06, 0.09, 0.06), box(0.44, 0.31, 0.45, 0.06, 0.09, 0.06)]), mat.frame, { bevel: 0.003 });
   // hourglass bracing + driveshaft safety loop
   const loopZ = -0.25;
   for (const sx of [-1, 1]) {
@@ -178,18 +179,19 @@ export default function build({ THREE, addons, params }) {
   // FRONT SUSPENSION, STEERING, BRAKES
   // =====================================================================================
   const HY = P.hubY, HX = P.hubX;
+  const RKY = 0.335; // rack / tie-rod height: the rack sits on saddles on top of the subframe
   const swayEnd = (sx) => V3(sx * 0.50, 0.372, P.frontZ + 0.10);
   for (const sx of [-1, 1]) {
     const s = side(sx), W = V3(sx * (HX - 0.02), HY, FZ), ax = (a) => sx * (HX - 0.02 + a); // a = axial offset from the wheel centre plane
-    const LBJ = V3(ax(-0.135), 0.20, FZ), UBJ = V3(ax(-0.135), 0.50, FZ), TRE = V3(ax(-0.135), HY - 0.02, FZ + 0.14);
+    const LBJ = V3(ax(-0.135), 0.20, FZ), UBJ = V3(ax(-0.135), 0.50, FZ), TRE = V3(ax(-0.135), RKY, FZ + 0.14);
     const LF = V3(sx * 0.405, 0.27, FZ + 0.17), LR = V3(sx * 0.405, 0.27, FZ - 0.19);
     const UF = V3(sx * 0.455, 0.52, FZ + 0.21), UR = V3(sx * 0.455, 0.52, FZ - 0.21);
     const CT = V3(sx * 0.475, 0.75, FZ);
     // hub with studs, disc, caliper (behind the axle: the rack is in front)
     add(`front_hub_${s}`, merge([
       cyl(V3(ax(-0.075), HY, FZ), V3(ax(0.02), HY, FZ), 0.07, 40), cyl(V3(ax(0.02), HY, FZ), V3(ax(0.035), HY, FZ), 0.035, 24),
-      ...Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2; return cyl(V3(ax(0.018), HY + 0.057 * Math.cos(a), FZ + 0.057 * Math.sin(a)), V3(ax(0.05), HY + 0.057 * Math.cos(a), FZ + 0.057 * Math.sin(a)), 0.006, 8); }),
     ]), mat.steel);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; addons.hardware.stud(add, `wheel_front_${s}_${i + 1}`, V3(ax(0.012), HY + 0.057 * Math.cos(a), FZ + 0.057 * Math.sin(a)), V3(ax(0.05), HY + 0.057 * Math.cos(a), FZ + 0.057 * Math.sin(a)), 0.012); }
     const dA0 = -0.061, dA1 = -0.029, R = 0.19;
     disc(`front_disc_${s}`, W, sx, R, dA0, dA1, 0.07);
     const cal = caliper(`front_caliper_${s}`, W, sx, R, dA0, dA1, -(R - 0.03), 3);
@@ -198,21 +200,31 @@ export default function build({ THREE, addons, params }) {
     add(`front_knuckle_${s}`, merge([
       box(kx, HY, FZ, 0.044, 0.15, 0.10),
       cyl(V3(kx, HY + 0.06, FZ), UBJ.clone().add(V3(0, -0.012, 0)), 0.02, 14), cyl(V3(kx, HY - 0.06, FZ), LBJ.clone().add(V3(0, 0.012, 0)), 0.022, 14),
-      cyl(V3(kx, HY - 0.02, FZ + 0.04), TRE.clone().add(V3(0, 0, -0.012)), 0.014, 12),          // steering arm (front-steer)
-      box(kx, HY, FZ - 0.085, 0.03, 0.09, 0.075),                                                // caliper bracket
+      cyl(V3(kx, HY - 0.01, FZ + 0.04), TRE.clone().add(V3(0, 0, -0.012)), 0.014, 12),          // steering arm (front-steer)
+      box(ax((cal.inA - cal.half - 0.118) / 2), HY, FZ - 0.12, Math.abs(cal.inA - cal.half + 0.118), 0.09, 0.13), // caliper ear: its outboard face is the caliper mounting face
     ]), mat.billet, { bevel: 0.002 });
-    add(`ball_joint_lower_${s}`, ball(LBJ, 0.02), mat.steel);
-    add(`ball_joint_upper_${s}`, ball(UBJ, 0.018), mat.steel);
+    // ball joints: pressed-in body + tapered stud into the knuckle; proud of the arm cup top and bottom
+    add(`ball_joint_lower_${s}`, merge([cyl(V3(LBJ.x, LBJ.y - 0.019, LBJ.z), V3(LBJ.x, LBJ.y + 0.019, LBJ.z), 0.021, 20), cyl(V3(LBJ.x, LBJ.y + 0.015, LBJ.z), V3(LBJ.x, LBJ.y + 0.034, LBJ.z), 0.011, 12)]), mat.steel);
+    add(`ball_joint_upper_${s}`, merge([cyl(V3(UBJ.x, UBJ.y - 0.017, UBJ.z), V3(UBJ.x, UBJ.y + 0.017, UBJ.z), 0.019, 20), cyl(V3(UBJ.x, UBJ.y - 0.034, UBJ.z), V3(UBJ.x, UBJ.y - 0.012, UBJ.z), 0.011, 12)]), mat.steel);
     add(`tie_rod_end_${s}`, ball(TRE, 0.016), mat.steel);
     // tubular arms
     const lerp = (a, b, t) => a.clone().lerp(b, t);
     const CLf = lerp(LBJ, LF, 0.34), CLr = lerp(LBJ, LR, 0.34), CL = lerp(CLf, CLr, 0.5);
-    add(`lower_arm_${s}`, merge([cyl(LBJ, LF, 0.016), cyl(LBJ, LR, 0.016), cyl(lerp(LBJ, LF, 0.72), lerp(LBJ, LR, 0.72), 0.013), cyl(CLf, CLr, 0.012), ball(LBJ, 0.027)]), mat.arm);
-    add(`upper_arm_${s}`, merge([cyl(UBJ, UF, 0.013), cyl(UBJ, UR, 0.013), ball(UBJ, 0.024)]) /* U-shaped: no brace, the coilover passes through */, mat.arm);
+    // arm legs stop at the bushing sleeve (welded to it); sleeves are shorter than the bushings so the washers bear on the bushing
+    const leg = (a, b, r, sleeveR) => cyl(a, b.clone().addScaledVector(b.clone().sub(a).normalize(), -(sleeveR - 0.003)), r);
+    const sleeve = (p, r) => cyl(V3(p.x, p.y, p.z - 0.022), V3(p.x, p.y, p.z + 0.022), r, 24);
+    const cup = (p, r, h) => cyl(V3(p.x, p.y - h, p.z), V3(p.x, p.y + h, p.z), r, 24);
+    add(`lower_arm_${s}`, merge([leg(LBJ, LF, 0.016, 0.031), leg(LBJ, LR, 0.016, 0.031), sleeve(LF, 0.031), sleeve(LR, 0.031),
+      cyl(lerp(LBJ, LF, 0.72), lerp(LBJ, LR, 0.72), 0.013), cyl(CLf, CLr, 0.012), cup(LBJ, 0.028, 0.015)]), mat.arm);
+    // U-shaped upper arm: each leg runs back, then turns to meet its sleeve square-on (so the pivot hardware has room)
+    const elbow = (p) => V3(p.x + sx * 0.075, p.y, p.z);
+    add(`upper_arm_${s}`, merge([cyl(UBJ, elbow(UF), 0.013), cyl(UBJ, elbow(UR), 0.013), ball(elbow(UF), 0.013), ball(elbow(UR), 0.013),
+      leg(elbow(UF), UF, 0.013, 0.027), leg(elbow(UR), UR, 0.013, 0.027), sleeve(UF, 0.027), sleeve(UR, 0.027), cup(UBJ, 0.026, 0.013)]), mat.arm, { chamfer: false }); // interpenetrating weld shells: chamfering them opens the mesh
+    for (const dy of [-0.03, 0.03]) F(`caliper_front_${s}_${dy < 0 ? 'lower' : 'upper'}`, V3(ax(-0.118), HY + dy, FZ - 0.15), V3(sx, 0, 0), 0.010, Math.abs(cal.inA - cal.half + 0.118), { nut: false });
     for (const [n, p, r, low] of [['lower_front', LF, 0.026, true], ['lower_rear', LR, 0.026, true], ['upper_front', UF, 0.022, false], ['upper_rear', UR, 0.022, false]]) {
       add(`bushing_${n}_${s}`, cyl(V3(p.x, p.y, p.z - 0.026), V3(p.x, p.y, p.z + 0.026), r), mat.poly);
-      add(`pivot_bolt_${n}_${s}`, cyl(V3(p.x, p.y, p.z - 0.04), V3(p.x, p.y, p.z + 0.04), 0.007, 6), mat.chrome);
-      if (!low) add(`arm_bracket_${n}_${s}`, box(sx * 0.41, (RY + RH / 2 + p.y + r) / 2 - 0.005, p.z, 0.09, p.y + r - (RY + RH / 2) + 0.01, 0.06), mat.frame); // stands on the rail
+      F(`pivot_${n}_${s}`, V3(p.x, p.y, p.z + 0.026), V3(0, 0, -1), 0.012, 0.052);
+      if (!low) add(`arm_bracket_${n}_${s}`, box(sx * 0.41, (RY + RH / 2 + p.y + r) / 2 - 0.005, p.z, 0.09, p.y + r - (RY + RH / 2) + 0.01, 0.05), mat.frame); // stands on the rail
     }
     // shock tower: two legs from the rail up to a top plate
     add(`shock_tower_${s}`, merge([
@@ -220,39 +232,47 @@ export default function build({ THREE, addons, params }) {
       box(sx * 0.47, 0.782, FZ, 0.09, 0.014, 0.14), box(sx * 0.475, 0.762, FZ + 0.0235, 0.05, 0.04, 0.008), box(sx * 0.475, 0.762, FZ - 0.0235, 0.05, 0.04, 0.008),
     ]), mat.frame);
     coilover(`front_coilover_${s}`, CL, CT);
+    F(`shock_top_front_${s}`, V3(CT.x, CT.y, FZ + 0.0275), V3(0, 0, -1), 0.012, 0.055);
     // steering tie rod with adjuster
-    const TRI = V3(sx * 0.36, HY - 0.02, FZ + 0.14);
+    const TRI = V3(sx * 0.36, RKY, FZ + 0.14);
     add(`tie_rod_${s}`, merge([cyl(TRE, TRI, 0.008, 12), cyl(lerp(TRE, TRI, 0.25), lerp(TRE, TRI, 0.45), 0.012, 6)]), mat.billet);
-    add(`rack_boot_${s}`, lathe([[0, 0.24], [0.022, 0.24], [0.03, 0.26], [0.022, 0.28], [0.03, 0.30], [0.022, 0.32], [0.03, 0.34], [0.012, 0.365], [0, 0.365]], V3(0, HY - 0.02, FZ + 0.14), V3(sx, 0, 0), 24), mat.black);
+    add(`rack_boot_${s}`, lathe([[0, 0.24], [0.022, 0.24], [0.03, 0.26], [0.022, 0.28], [0.03, 0.30], [0.022, 0.32], [0.03, 0.34], [0.012, 0.365], [0, 0.365]], V3(0, RKY, FZ + 0.14), V3(sx, 0, 0), 24), mat.black);
     // sway bar end link + braided brake hose
     const SP = lerp(LBJ, LF, 0.57).add(V3(0, 0.014, 0)), SB = swayEnd(sx); // link: lower-arm front leg -> sway bar end (above the tie rod)
     add(`sway_link_${s}`, merge([cyl(SB, SP, 0.006, 10), ball(SB, 0.011), ball(SP, 0.011)]), mat.billet);
-    add(`front_brake_hose_${s}`, tube([V3(ax(cal.inA - cal.half + 0.002), HY + 0.02, cal.zc), V3(sx * 0.60, 0.37, FZ - 0.24), V3(sx * 0.47, 0.41, FZ - 0.27), V3(sx * 0.392, RY + 0.01, FZ - 0.29)], 0.005, 8), mat.braid);
+    add(`front_brake_hose_${s}`, tube([V3(ax(cal.inA - cal.half + 0.002), HY + 0.02, cal.zc), V3(sx * 0.60, 0.37, FZ - 0.24), V3(sx * 0.47, 0.41, FZ - 0.27), V3(sx * 0.386, RY + 0.01, FZ - 0.29)], 0.005, 8), mat.braid);
   }
   add('steering_rack', merge([
-    cyl(V3(-0.25, HY - 0.02, FZ + 0.14), V3(0.25, HY - 0.02, FZ + 0.14), 0.026, 24),
-    cyl(V3(0.12, HY - 0.02, FZ + 0.14), V3(0.14, HY + 0.07, FZ + 0.10), 0.02, 16),                 // pinion housing
-    box(-0.16, 0.30, FZ + 0.16, 0.04, 0.035, 0.07), box(0.16, 0.30, FZ + 0.16, 0.04, 0.035, 0.07), // clamps down to the subframe
+    cyl(V3(-0.25, RKY, FZ + 0.14), V3(0.25, RKY, FZ + 0.14), 0.026, 24),
+    cyl(V3(0.12, RKY, FZ + 0.14), V3(0.14, RKY + 0.09, FZ + 0.10), 0.02, 16),                     // pinion housing
   ]), mat.billet);
-  add('steering_shaft', cyl(V3(0.14, HY + 0.065, FZ + 0.10), V3(0.30, 0.62, 0.98), 0.009, 12), mat.steel);
+  for (const [k, x] of [['left', -0.16], ['right', 0.16]]) {
+    add(`rack_saddle_${k}`, box(x, 0.3175, FZ + 0.14, 0.04, 0.035, 0.09), mat.billet);            // stands flat on the subframe
+    F(`rack_saddle_${k}_front`, V3(x, 0.335, FZ + 0.176), V3(0, -1, 0), 0.008, 0.035, { nut: false });
+    F(`rack_saddle_${k}_rear`, V3(x, 0.335, FZ + 0.104), V3(0, -1, 0), 0.008, 0.035, { nut: false });
+  }
+  add('steering_shaft', cyl(V3(0.14, RKY + 0.085, FZ + 0.10), V3(0.30, 0.62, 0.98), 0.009, 12), mat.steel);
   add('steering_shaft_support', box(0.315, 0.535, 0.975, 0.03, 0.19, 0.03), mat.frame);
   // front sway bar: across the front, arms run back to the end links; clamped under the frame horns
   add('front_sway_bar', tube([swayEnd(-1), V3(-0.495, 0.368, FZ + 0.30), V3(-0.44, 0.345, FZ + 0.395), V3(-0.25, 0.33, FZ + 0.41), V3(0.25, 0.33, FZ + 0.41), V3(0.44, 0.345, FZ + 0.395), V3(0.495, 0.368, FZ + 0.30), swayEnd(1)], 0.012, 12), mat.steel);
-  for (const sx of [-1, 1]) add(`sway_bar_mount_${side(sx)}`, merge([box(sx * 0.36, 0.337, FZ + 0.41, 0.05, 0.04, 0.04), cyl(V3(sx * 0.33, 0.33, FZ + 0.41), V3(sx * 0.39, 0.33, FZ + 0.41), 0.02, 16)]), mat.poly);
+  for (const sx of [-1, 1]) add(`sway_bar_mount_${side(sx)}`, merge([box(sx * 0.36, 0.3335, FZ + 0.41, 0.05, 0.033, 0.075), cyl(V3(sx * 0.335, 0.33, FZ + 0.41), V3(sx * 0.385, 0.33, FZ + 0.41), 0.019, 16)]), mat.poly);
+  for (const sx of [-1, 1]) for (const dz of [-0.028, 0.028]) F(`sway_mount_${side(sx)}_${dz < 0 ? 'rear' : 'front'}`, V3(sx * 0.36, 0.317, FZ + 0.41 + dz), V3(0, 1, 0), 0.008, 0.033, { nut: false });
 
   // =====================================================================================
   // DRIVELINE
   // =====================================================================================
   const GA = V3(0, 0.43, 0); // gearbox axis height
-  add('mid_plate', box(0, 0.43, 0.962, 0.72 + RW, 0.26, 0.012), mat.alu);
-  add('bellhousing', lathe([[0.10, 0.955], [0.205, 0.955], [0.205, 0.93], [0.195, 0.92], [0.15, 0.80], [0.10, 0.80], [0.10, 0.955]], GA, FWD, 56), mat.alu);
+  add('mid_plate', box(0, 0.44, 0.962, 0.72 + RW, 0.40, 0.012), mat.alu);
+  add('bellhousing', lathe([[0.10, 0.956], [0.205, 0.956], [0.205, 0.93], [0.195, 0.92], [0.15, 0.80], [0.10, 0.80], [0.10, 0.956]], GA, FWD, 56), mat.alu);
   add('gearbox', merge([
     lathe([[0, 0.81], [0.135, 0.81], [0.135, 0.55], [0.11, 0.40], [0.09, 0.30], [0, 0.30]], GA, FWD, 40),
     box(0, 0.555, 0.60, 0.16, 0.03, 0.22),                                                        // top cover
     ...Array.from({ length: 6 }, (_, i) => box(0, 0.43, 0.76 - i * 0.045, 0.285, 0.02, 0.008)),   // case ribs
     box(0, 0.33, 0.45, 0.14, 0.08, 0.10),                                                         // mount foot
   ]), mat.alu);
-  add('gearbox_mount', box(0, 0.283, 0.45, 0.12, 0.016, 0.09), mat.black);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.39; F(`bellhousing_${i + 1}`, V3(0.185 * Math.cos(a), 0.43 + 0.185 * Math.sin(a), 0.968), V3(0, 0, -1), 0.010, 0.012, { nut: false }); }
+  for (const x of [-0.04, 0.04]) F(`gearbox_mount_${x < 0 ? 'left' : 'right'}`, V3(x, 0.215, 0.45), V3(0, 1, 0), 0.010, 0.075, { nut: false });
+  add('gearbox_mount', box(0, 0.2775, 0.45, 0.12, 0.025, 0.09), mat.black);
   add('gearbox_tailhousing', lathe([[0, 0.31], [0.085, 0.31], [0.07, 0.20], [0.055, 0.10], [0, 0.10]], GA, FWD, 32), mat.alu);
   add('shifter', merge([cyl(V3(0, 0.56, 0.52), V3(0, 0.70, 0.47), 0.008, 10), ball(V3(0, 0.71, 0.467), 0.02)]), mat.billet);
   const pin = V3(0, 0.34, P.rearZ + 0.193); // pinion yoke centre
@@ -272,20 +292,21 @@ export default function build({ THREE, addons, params }) {
     cyl(V3(-0.30, HY, RZ), V3(-0.17, HY, RZ), 0.055, 24), cyl(V3(0.17, HY, RZ), V3(0.30, HY, RZ), 0.055, 24),                 // tube reinforcement
   ]), mat.frame);
   add('diff_cover', merge([
-    lathe([[0, -0.085], [0.135, -0.085], [0.13, -0.10], [0.09, -0.125], [0, -0.13]], AC, FWD, 48),
-    ...Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return cyl(V3(0.118 * Math.cos(a), HY + 0.118 * Math.sin(a), RZ - 0.095), V3(0.118 * Math.cos(a), HY + 0.118 * Math.sin(a), RZ - 0.108), 0.007, 6); }),
-    ...Array.from({ length: 5 }, (_, i) => box(0, HY, RZ - 0.118, 0.012, 0.16, 0.012).rotateZ(0).translate((i - 2) * 0.03, 0, 0)), // billet fins
+    lathe([[0, -0.085], [0.135, -0.085], [0.135, -0.097], [0.105, -0.097], [0.09, -0.125], [0, -0.13]], AC, FWD, 48),
+    ...Array.from({ length: 5 }, (_, i) => box((i - 2) * 0.03, HY, RZ - 0.12, 0.012, 0.15, 0.014)),   // billet fins
   ]), mat.billet);
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.1; F(`diff_cover_${i + 1}`, V3(0.12 * Math.cos(a), HY + 0.12 * Math.sin(a), RZ - 0.097), V3(0, 0, 1), 0.008, 0.012, { nut: false }); }
   for (const sx of [-1, 1]) {
     const s = side(sx), Wc = V3(sx * (HX - 0.02), HY, RZ), ax = (a) => sx * (HX - 0.02 + a);
     add(`rear_hub_${s}`, merge([
       cyl(V3(sx * 0.69, HY, RZ), V3(ax(0.02), HY, RZ), 0.065, 36), cyl(V3(ax(0.02), HY, RZ), V3(ax(0.035), HY, RZ), 0.035, 24),
-      ...Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2; return cyl(V3(ax(0.018), HY + 0.057 * Math.cos(a), RZ + 0.057 * Math.sin(a)), V3(ax(0.05), HY + 0.057 * Math.cos(a), RZ + 0.057 * Math.sin(a)), 0.006, 8); }),
     ]), mat.steel);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; addons.hardware.stud(add, `wheel_rear_${s}_${i + 1}`, V3(ax(0.012), HY + 0.057 * Math.cos(a), RZ + 0.057 * Math.sin(a)), V3(ax(0.05), HY + 0.057 * Math.cos(a), RZ + 0.057 * Math.sin(a)), 0.012); }
     const dA0 = -0.057, dA1 = -0.029, R = 0.17;
     disc(`rear_disc_${s}`, Wc, sx, R, dA0, dA1, 0.065);
     const cal = caliper(`rear_caliper_${s}`, Wc, sx, R, dA0, dA1, -(R - 0.03), 2);
-    add(`rear_caliper_bracket_${s}`, merge([box(ax(-0.098), HY, RZ - 0.07, 0.02, 0.10, 0.16)]), mat.frame);
+    add(`rear_caliper_bracket_${s}`, box(ax(cal.inA - cal.half - 0.01), HY, RZ - 0.07, 0.02, 0.10, 0.16), mat.frame); // outboard face = caliper mounting face
+    for (const dy of [-0.03, 0.03]) F(`caliper_rear_${s}_${dy < 0 ? 'lower' : 'upper'}`, V3(ax(cal.inA - cal.half - 0.02), HY + dy, RZ - 0.125), V3(sx, 0, 0), 0.010, 0.02, { nut: false });
     // 4-link: lower bars under the axle, upper bars above it, all with spherical rod ends
     const LA = V3(sx * 0.45, 0.25, RZ + 0.05), LFp = V3(sx * 0.44, 0.305, -0.55);
     const UA = V3(sx * 0.30, 0.445, RZ + 0.02), UFp = V3(sx * 0.36, 0.475, -0.69);
@@ -295,8 +316,11 @@ export default function build({ THREE, addons, params }) {
     add(`frame_bracket_upper_${s}`, merge([box(sx * 0.335, 0.455, -0.69, 0.008, 0.07, 0.07), box(sx * 0.385, 0.455, -0.69, 0.008, 0.07, 0.07), box(sx * 0.36, 0.425, -0.675, 0.058, 0.012, 0.05)]), mat.frame);
     for (const [n, a, b, r] of [['lower', LA, LFp, 0.016], ['upper', UA, UFp, 0.014]]) {
       add(`link_${n}_${s}`, merge([cyl(a, b, r, 16), cyl(a.clone().lerp(b, 0.08), a.clone().lerp(b, 0.16), r + 0.005, 6), cyl(a.clone().lerp(b, 0.84), a.clone().lerp(b, 0.92), r + 0.005, 6)]), mat.arm);
-      add(`rod_end_${n}_axle_${s}`, merge([ball(a, 0.02), cyl(V3(a.x - 0.03, a.y, a.z), V3(a.x + 0.03, a.y, a.z), 0.007, 8)]), mat.chrome);
-      add(`rod_end_${n}_frame_${s}`, merge([ball(b, 0.02), cyl(V3(b.x - 0.03, b.y, b.z), V3(b.x + 0.03, b.y, b.z), 0.007, 8)]), mat.chrome);
+      // spherical rod end with misalignment spacers that fill the bracket (21 mm each side), bolted through
+      add(`rod_end_${n}_axle_${s}`, merge([ball(a, 0.02), cyl(V3(a.x - 0.021, a.y, a.z), V3(a.x + 0.021, a.y, a.z), 0.01, 12)]), mat.chrome);
+      add(`rod_end_${n}_frame_${s}`, merge([ball(b, 0.02), cyl(V3(b.x - 0.021, b.y, b.z), V3(b.x + 0.021, b.y, b.z), 0.01, 12)]), mat.chrome);
+      F(`link_${n}_axle_${s}`, V3(a.x + 0.029, a.y, a.z), V3(-1, 0, 0), 0.012, 0.058);
+      F(`link_${n}_frame_${s}`, V3(b.x + 0.029, b.y, b.z), V3(-1, 0, 0), 0.012, 0.058);
     }
     // rear coilover: behind the axle, up to a tab on the rear hoop; remote reservoir on the hoop leg
     const SL = V3(sx * 0.565, 0.275, RZ - 0.10), ST = V3(sx * 0.505, 0.86, RZ - 0.11);
@@ -306,13 +330,15 @@ export default function build({ THREE, addons, params }) {
         cyl(V3(sx * 0.37, topB - 0.005, hoopB), V3(sx * 0.54, 0.915, hoopB), 0.02),
         box(ST.x - 0.0235, 0.885, zm, 0.008, 0.09, zl), box(ST.x + 0.0235, 0.885, zm, 0.008, 0.09, zl),
       ]), mat.frame); }
-    coilover(`rear_coilover_${s}`, SL, ST, 1.0);
+    coilover(`rear_coilover_${s}`, SL, ST, 1.0, XA);
+    F(`shock_lower_rear_${s}`, V3(SL.x + 0.0275, SL.y, SL.z), V3(-1, 0, 0), 0.012, 0.055);
+    F(`shock_upper_rear_${s}`, V3(ST.x + 0.0275, ST.y, ST.z), V3(-1, 0, 0), 0.012, 0.055);
     const RV = V3(sx * 0.392, 0.80, hoopB - 0.045);
     add(`shock_reservoir_${s}`, merge([cyl(V3(RV.x, RV.y - 0.08, RV.z), V3(RV.x, RV.y + 0.08, RV.z), 0.024, 20), cyl(V3(RV.x, RV.y + 0.08, RV.z), V3(RV.x, RV.y + 0.095, RV.z), 0.015, 12),
       box(RV.x, RV.y - 0.04, RV.z + 0.022, 0.06, 0.012, 0.03), box(RV.x, RV.y + 0.04, RV.z + 0.022, 0.06, 0.012, 0.03)]), mat.shock);
     add(`reservoir_hose_${s}`, tube([V3(RV.x, RV.y + 0.09, RV.z), V3(sx * 0.42, 0.955, hoopB - 0.035), V3(sx * 0.49, 0.95, RZ - 0.17), ST.clone().add(V3(0, 0.02, -0.03)), ST.clone().add(V3(0, -0.035, -0.012))], 0.005, 8), mat.braid);
     // rear anti-roll bar links (bar itself below) and wheelie-bar brackets
-    add(`rear_arb_link_${s}`, merge([cyl(V3(sx * 0.40, 0.265, -1.02), V3(sx * 0.40, KY - RH / 2 - 0.008, -1.02), 0.006, 10), ball(V3(sx * 0.40, 0.265, -1.02), 0.011), ball(V3(sx * 0.40, KY - RH / 2 - 0.008, -1.02), 0.012)]), mat.billet);
+    add(`rear_arb_link_${s}`, merge([cyl(V3(sx * 0.385, 0.265, -1.02), V3(sx * 0.385, KY - RH / 2 - 0.008, -1.02), 0.006, 10), ball(V3(sx * 0.385, 0.265, -1.02), 0.011), ball(V3(sx * 0.385, KY - RH / 2 - 0.008, -1.02), 0.012)]), mat.billet);
     add(`rear_arb_mount_${s}`, merge([box(sx * 0.22, 0.26, RZ - 0.10, 0.03, 0.09, 0.19), cyl(V3(sx * 0.20, 0.22, RZ - 0.17), V3(sx * 0.24, 0.22, RZ - 0.17), 0.02, 14)]), mat.poly);
     add(`wheelie_bar_bracket_${s}`, merge([box(sx * 0.33, 0.30, RZ - 0.085, 0.008, 0.09, 0.11), box(sx * 0.36, 0.30, RZ - 0.085, 0.008, 0.09, 0.11), cyl(V3(sx * 0.325, 0.27, RZ - 0.125), V3(sx * 0.365, 0.27, RZ - 0.125), 0.008, 8)]), mat.frame);
     add(`rear_brake_hose_${s}`, tube([V3(ax(cal.inA - cal.half + 0.002), HY + 0.03, cal.zc), V3(sx * 0.60, 0.42, RZ - 0.10), V3(sx * 0.50, 0.50, RZ - 0.04), V3(sx * 0.425, KY - 0.02, RZ + 0.05)], 0.005, 8), mat.braid);
@@ -320,11 +346,14 @@ export default function build({ THREE, addons, params }) {
   // track bar (panhard): axle tab on the left, frame drop bracket on the right, behind the diff cover
   const PA = V3(-0.50, 0.415, RZ - 0.16), PF = V3(0.375, 0.47, RZ - 0.16);
   add('track_bar', merge([cyl(PA, PF, 0.014, 16), cyl(PA.clone().lerp(PF, 0.06), PA.clone().lerp(PF, 0.12), 0.019, 6)]), mat.arm);
-  add('track_bar_axle_bracket', merge([box(-0.50, 0.372, RZ - 0.085, 0.05, 0.012, 0.13), box(-0.50, 0.395, RZ - 0.1425, 0.05, 0.055, 0.008)]), mat.frame);
-  add('track_bar_frame_bracket', box(0.385, 0.49, RZ - 0.16, 0.012, 0.10, 0.05), mat.frame);
-  add('track_bar_rod_ends', merge([ball(PA, 0.02), ball(PF, 0.02)]), mat.chrome);
+  // clevis brackets: two plates across the bar, rod end with spacers between them, bolt in double shear
+  add('track_bar_axle_bracket', merge([box(-0.50, 0.372, RZ - 0.105, 0.05, 0.012, 0.17), box(-0.50, 0.40, PA.z + 0.0235, 0.05, 0.055, 0.008), box(-0.50, 0.40, PA.z - 0.0235, 0.05, 0.055, 0.008)]), mat.frame);
+  add('track_bar_frame_bracket', merge([box(0.385, 0.49, PF.z + 0.0235, 0.05, 0.10, 0.008), box(0.385, 0.49, PF.z - 0.0235, 0.05, 0.10, 0.008)]), mat.frame);
+  add('track_bar_rod_ends', merge([ball(PA, 0.019), cyl(V3(PA.x, PA.y, PA.z - 0.02), V3(PA.x, PA.y, PA.z + 0.02), 0.01, 12), ball(PF, 0.019), cyl(V3(PF.x, PF.y, PF.z - 0.02), V3(PF.x, PF.y, PF.z + 0.02), 0.01, 12)]), mat.chrome);
+  F('track_bar_axle', V3(PA.x, PA.y, PA.z + 0.0275), V3(0, 0, -1), 0.012, 0.055);
+  F('track_bar_frame', V3(PF.x, PF.y, PF.z + 0.0275), V3(0, 0, -1), 0.012, 0.055);
   // rear anti-roll bar: behind/below the axle on axle-mounted bushings, arms run forward to the frame links
-  add('rear_anti_roll_bar', tube([V3(-0.40, 0.265, -1.02), V3(-0.40, 0.245, RZ - 0.06), V3(-0.37, 0.22, RZ - 0.17), V3(-0.2, 0.22, RZ - 0.17), V3(0.2, 0.22, RZ - 0.17), V3(0.37, 0.22, RZ - 0.17), V3(0.40, 0.245, RZ - 0.06), V3(0.40, 0.265, -1.02)], 0.011, 12), mat.steel);
+  add('rear_anti_roll_bar', tube([V3(-0.385, 0.265, -1.02), V3(-0.385, 0.245, RZ - 0.06), V3(-0.355, 0.22, RZ - 0.17), V3(-0.2, 0.22, RZ - 0.17), V3(0.2, 0.22, RZ - 0.17), V3(0.355, 0.22, RZ - 0.17), V3(0.385, 0.245, RZ - 0.06), V3(0.385, 0.265, -1.02)], 0.011, 12), mat.steel);
 
   // =====================================================================================
   // EXHAUST, FUEL, SAFETY
@@ -332,11 +361,12 @@ export default function build({ THREE, addons, params }) {
   for (const sx of [-1, 1]) {
     const s = side(sx);
     add(`exhaust_pipe_${s}`, merge([
-      tube([V3(sx * 0.20, 0.335, 0.94), V3(sx * 0.215, 0.325, 0.60), V3(sx * 0.25, 0.30, 0.20), V3(sx * 0.255, 0.29, -0.10)], 0.036, 16),
+      tube([V3(sx * 0.27, 0.30, 0.94), V3(sx * 0.262, 0.312, 0.60), V3(sx * 0.255, 0.30, 0.20), V3(sx * 0.255, 0.29, -0.10)], 0.036, 16),
       lathe([[0, -0.10], [0.036, -0.10], [0.062, -0.14], [0.062, -0.56], [0.036, -0.60], [0, -0.60]], V3(sx * 0.255, 0.29, 0), FWD, 28),   // muffler
       tube([V3(sx * 0.255, 0.29, -0.59), V3(sx * 0.26, 0.295, -0.80), V3(sx * 0.30, 0.27, -0.90), V3(sx * 0.36, 0.215, -0.94)], 0.036, 16), // turn-out
     ]), mat.exhaust, { smooth: true });
-    add(`exhaust_flange_${s}`, cyl(V3(sx * 0.20, 0.335, 0.956), V3(sx * 0.20, 0.335, 0.93), 0.05, 6), mat.steel);
+    add(`exhaust_flange_${s}`, cyl(V3(sx * 0.27, 0.30, 0.956), V3(sx * 0.27, 0.30, 0.93), 0.064, 6), mat.steel);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + Math.PI / 6; F(`exhaust_flange_${s}_${i + 1}`, V3(sx * 0.27 + 0.047 * Math.cos(a), 0.30 + 0.047 * Math.sin(a), 0.93), V3(0, 0, 1), 0.008, 0.038); }
     add(`exhaust_hanger_${s}`, merge([cyl(V3(sx * 0.255, 0.35, -0.35), V3(sx * 0.425, RY - 0.02, -0.35), 0.006, 8), box(sx * 0.255, 0.352, -0.35, 0.03, 0.012, 0.04)]), mat.steel);
   }
   // fuel cell in a cradle between the rear rails, surge tank beside it
@@ -351,5 +381,8 @@ export default function build({ THREE, addons, params }) {
   add('rear_brake_line', tube(lineRun(-1, [V3(-0.366, KY + 0.02, -1.16)]), 0.004, 8), mat.steel);
   // parachute mount at the back
   add('parachute_mount', merge([box(0, KY + 0.075, -2.045, 0.16, 0.07, 0.012), cyl(V3(0, KY + 0.08, -2.045), V3(0, KY + 0.08, -2.12), 0.016, 12), cyl(V3(0, KY + 0.08, -2.11), V3(0, KY + 0.08, -2.125), 0.024, 16)]), mat.frame);
+  // material names drive the surface finish in the Blender stage (cast_*, rubber_*, carbon_*, braid_*, brushed_*)
+  const FIN = { iron: 'cast', carbon: 'carbon', black: 'rubber', pad: 'rubber', braid: 'braid', alu: 'brushed', billet: 'brushed', exhaust: 'brushed', frame: 'cast' };
+  for (const [k, m] of Object.entries(mat)) m.name = (FIN[k] ? FIN[k] + '_' : '') + k;
   return root;
 }
