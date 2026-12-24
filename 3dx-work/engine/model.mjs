@@ -197,19 +197,30 @@ export default function build({ THREE, addons, params }) {
     ['alternator_pulley', -0.235, 0.40, 0.034, 0.362, mat.silver, true],
     ['ac_pulley', 0.225, 0.36, 0.05, 0.362, mat.silver, true],
   ];
+  const { Brush, Evaluator, SUBTRACTION } = addons.CSG;
+  const windowed = (geo, x, y, r) => { // cut 5 lightening windows through the pulley web
+    const ev = new Evaluator(); ev.attributes = ['position', 'normal'];
+    let cur = new Brush(geo); cur.updateMatrixWorld();
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.3;
+      const h = new Brush(cyl(V3(x + r * 0.5 * Math.cos(a), y + r * 0.5 * Math.sin(a), 0.30), V3(x + r * 0.5 * Math.cos(a), y + r * 0.5 * Math.sin(a), 0.42), r * 0.15, 20)); h.updateMatrixWorld();
+      cur = ev.evaluate(cur, h, SUBTRACTION);
+    }
+    const g = cur.geometry.clone(); g.clearGroups(); return g;
+  };
   for (const [name, x, y, r, zf, m] of pulleys) {
     const o = V3(x, y, 0);
-    add(name, lathe([ // shaft boss -> web -> grooved rim -> recessed face
+    const holes = name === 'pump_pulley_left' || name === 'cam_pulley_right';
+    const shape = (g) => (holes ? windowed(g, x, y, r) : g);
+    add(name, shape(lathe([ // shaft boss -> web -> grooved rim -> recessed face
       [0, pz0], [r * 0.32, pz0], [r * 0.32, beltZ0 - 0.006], [r, beltZ0 - 0.006], [r, beltZ0], [r - 0.004, beltZ0 + 0.003],
       [r - 0.004, beltZ1 - 0.003], [r, beltZ1], [r, zf - 0.004], [r - 0.006, zf], [r * 0.72, zf], [r * 0.66, zf - 0.012],
       [r * 0.3, zf - 0.012], [r * 0.24, zf], [0, zf],
-    ], o, FWD, 48), m);
+    ], o, FWD, 48)), m);
   }
   { // hub bolts on the crank damper, spoke windows hinted by raised bosses on the upper pulleys
     const g = [];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.push(cyl(V3(0.03 * Math.cos(a), P.CY + 0.03 * Math.sin(a), 0.385), V3(0.03 * Math.cos(a), P.CY + 0.03 * Math.sin(a), 0.396), 0.006, 6)); }
-    for (const [x, y, r] of [[-0.125, 0.465, 0.064], [0.11, 0.465, 0.06]]) for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + 0.3; g.push(cyl(V3(x + r * 0.48 * Math.cos(a), y + r * 0.48 * Math.sin(a), 0.345), V3(x + r * 0.48 * Math.cos(a), y + r * 0.48 * Math.sin(a), 0.357), r * 0.14, 16)); }
     add('pulley_details', merge(g), mat.darkSilver); }
   { // serpentine belt: convex hull around the driven pulleys, 5 mm thick
     const hull = (off) => {
@@ -328,9 +339,9 @@ export default function build({ THREE, addons, params }) {
   [T1, T2, T3].forEach((t, i) => add(`turbine_feed_${i + 1}`,
     tube([V3(logX, logY + 0.01, t.turbineC.z), V3(logX - 0.02, (logY + t.turbineC.y - 0.8 * t.s) / 2, t.turbineC.z), V3(t.turbineC.x, t.turbineC.y - 0.62 * t.s, t.turbineC.z)], 0.022, 14), mat.turbine));
   const col = V3(-0.27, 0.21, -0.33);
-  add('downpipe_1', pipe([T1.outlet, V3(-0.315, 0.58, 0.09), V3(-0.342, 0.45, -0.03), V3(-0.335, 0.30, -0.21), col], 0.03), mat.titan);
-  add('downpipe_2', pipe([T2.outlet, V3(-0.32, 0.635, -0.06), V3(-0.34, 0.50, -0.12), V3(-0.325, 0.31, -0.27), col], 0.024), mat.titan);
-  add('downpipe_3', pipe([T3.outlet, V3(-0.335, 0.60, -0.345), V3(-0.335, 0.40, -0.36), V3(-0.30, 0.27, -0.352), col], 0.026), mat.titan);
+  add('downpipe_1', pipe([T1.outlet, V3(-0.315, 0.58, 0.09), V3(-0.342, 0.45, -0.03), V3(-0.335, 0.30, -0.21), col], 0.034), mat.titan);
+  add('downpipe_2', pipe([T2.outlet, V3(-0.32, 0.635, -0.06), V3(-0.34, 0.50, -0.12), V3(-0.325, 0.31, -0.27), col], 0.027), mat.titan);
+  add('downpipe_3', pipe([T3.outlet, V3(-0.335, 0.60, -0.345), V3(-0.335, 0.40, -0.36), V3(-0.30, 0.27, -0.352), col], 0.03), mat.titan);
   add('exhaust_collector', mergeGeometries([
     cyl(V3(-0.273, 0.215, -0.30), V3(-0.262, 0.20, -0.405), 0.045, 28), cyl(V3(-0.262, 0.20, -0.405), V3(-0.261, 0.199, -0.415), 0.05, 28),
   ]), mat.titan);

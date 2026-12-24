@@ -71,6 +71,10 @@ executed in this turn**. Each round typically takes several build→verify itera
    plan view so the front points down, and write down which engine camera each label means
    (a drawing's "right side" may be the camera at −X = engine view `left`). Note where the views
    **contradict each other** — generated sheets often do — decide which views win, and tell the user.
+   If a reference cannot be masked (dark object on a dark background, captions and leader lines over
+   the drawing — check `*_check.png`), do **not** fake a silhouette score: drop it from `references[]`,
+   say so, and carry that view through extra constraints (proportions read off the image, one
+   contact/clearance constraint per labelled feature) plus the Round 5 visual audit.
 2. Fix real-world scale. If the user gave no dimension, anchor to a known object size (a chair seat is
    ~0.45 m high, a mug ~0.095 m, a door 2.0 m) and say which anchor you used.
 3. Write `brief.json` (schema in `references/brief-spec.md`): one constraint per claim in the brief —

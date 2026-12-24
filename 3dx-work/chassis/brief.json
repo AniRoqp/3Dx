@@ -1,0 +1,1895 @@
+{
+ "name": "rolling chassis",
+ "brief": "Reference sheet refs/sheet.jpg (annotated views of a custom drag/street truck chassis). Ladder frame with tubular chromoly back-half, double wishbone front suspension with tubular arms and adjustable coilovers, billet knuckles, 6-piston calipers on cross-drilled rotors, rack-and-pinion steering with billet tie rods, front sway bar with adjustable links, polyurethane bushings, gearbox on a crossmember, mid-mounted carbon driveshaft with safety loop, 9-inch style rear axle with billet diff cover, 4-link rear suspension with spherical rod ends, diagonal track bar, dual rear coilovers with remote reservoirs, rear anti-roll bar, wheelie-bar brackets, parachute mount, custom exhaust routing, aluminium fuel cell and surge tank in a frame cradle, braided lines. No wheels or tyres are shown. Scale not given: anchored to ~1.6 m over the brake hubs.",
+ "tolerance": 0.001,
+ "stability": false,
+ "allow_thin": [
+  "*_drilling",
+  "*_hose_*",
+  "fuel_line",
+  "rear_brake_line",
+  "fuel_cell_strap",
+  "fuel_cell_cradle",
+  "*_bracket_*",
+  "shock_bracket_*",
+  "track_bar_*bracket",
+  "exhaust_hanger_*"
+ ],
+ "thresholds": {
+  "min_thickness": 0.004,
+  "max_tris": 400000
+ },
+ "constraints": [
+  {
+   "type": "ratio",
+   "a": "$scene.d",
+   "b": "$scene.w",
+   "min": 2.3,
+   "max": 2.7,
+   "note": "plan view: length about 2.5x the width over the brakes"
+  },
+  {
+   "type": "range",
+   "expr": "$scene.w",
+   "note": "width over the brake hubs (scale anchor: ~1.6 m track truck)",
+   "min": 1.55,
+   "max": 1.68
+  },
+  {
+   "type": "ratio",
+   "a": "frame_rail_*.w",
+   "b": "$scene.w",
+   "min": 0.5,
+   "max": 0.65,
+   "note": "plan view: frame is roughly 55-60% of the overall width"
+  },
+  {
+   "type": "range",
+   "expr": "front_hub_*.cz",
+   "note": "front axle line",
+   "min": 1.25,
+   "max": 1.35
+  },
+  {
+   "type": "range",
+   "expr": "rear_hub_*.cz",
+   "note": "rear axle line",
+   "min": -1.25,
+   "max": -1.15
+  },
+  {
+   "type": "count",
+   "part": "frame_rail_*",
+   "equals": 2
+  },
+  {
+   "type": "count",
+   "part": "crossmember_*",
+   "equals": 5,
+   "note": "front, gearbox, mid, kick-up, rear"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "crossmember_*",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_subframe",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "brace_front_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "brace_rear_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "brace_front_left",
+   "b": "driveshaft_loop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "brace_rear_left",
+   "b": "driveshaft_loop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "brace_front_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "brace_rear_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "brace_front_right",
+   "b": "driveshaft_loop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "brace_rear_right",
+   "b": "driveshaft_loop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cage_main_hoop",
+   "b": "frame_rail_*",
+   "note": "tubular back-half stands on the rails"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cage_rear_hoop",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cage_top_bar_*",
+   "b": "cage_main_hoop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cage_top_bar_*",
+   "b": "cage_rear_hoop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cage_rear_stay_*",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "cage_fwd_brace_*",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "above",
+   "a": "cage_top_bar_*",
+   "b": "axle_housing",
+   "note": "cage passes over the axle"
+  },
+  {
+   "type": "symmetric",
+   "part": "frame_rail_*",
+   "axis": "x",
+   "at": 0,
+   "tol": 0.003
+  },
+  {
+   "type": "symmetric",
+   "part": "cage_*hoop",
+   "axis": "x",
+   "at": 0,
+   "tol": 0.003
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_hub_left",
+   "b": "front_knuckle_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_disc_left",
+   "b": "front_hub_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_caliper_left",
+   "b": "front_disc_left",
+   "note": "caliper straddles the rotor without touching"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_caliper_left_pad_*",
+   "b": "front_disc_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_caliper_left",
+   "b": "front_knuckle_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_knuckle_left",
+   "b": "ball_joint_upper_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_knuckle_left",
+   "b": "ball_joint_lower_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "upper_arm_left",
+   "b": "ball_joint_upper_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "lower_arm_left",
+   "b": "ball_joint_lower_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "lower_arm_left",
+   "b": "bushing_lower_*_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "upper_arm_left",
+   "b": "bushing_upper_*_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "bushing_lower_*_left",
+   "b": "front_subframe",
+   "note": "lower arms pivot on the subframe"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "bushing_upper_front_left",
+   "b": "arm_bracket_upper_front_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "bushing_upper_rear_left",
+   "b": "arm_bracket_upper_rear_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "arm_bracket_upper_*_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "ratio",
+   "a": "lower_arm_left.w",
+   "b": "upper_arm_left.w",
+   "min": 1.15,
+   "max": 1.7,
+   "note": "lower arm longer than upper"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_left_lower_eye",
+   "b": "lower_arm_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_left_body",
+   "b": "front_coilover_left_lower_eye"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_left_rod",
+   "b": "front_coilover_left_body"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_left_rod",
+   "b": "front_coilover_left_top_eye"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_left_top_eye",
+   "b": "shock_tower_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "shock_tower_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_left_spring",
+   "b": "front_coilover_left_perch_lower"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_left_spring",
+   "b": "front_coilover_left_perch_upper"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_left_spring",
+   "b": "front_coilover_left_body"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_left_spring",
+   "b": "upper_arm_left",
+   "note": "spring passes between the upper arm legs"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_left_spring",
+   "b": "shock_tower_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_left_spring",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_left_spring",
+   "b": "arm_bracket_upper_*_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "tie_rod_left",
+   "b": "tie_rod_end_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "tie_rod_end_left",
+   "b": "front_knuckle_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "tie_rod_left",
+   "b": "rack_boot_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rack_boot_left",
+   "b": "steering_rack"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "tie_rod_left",
+   "b": "lower_arm_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "tie_rod_left",
+   "b": "front_coilover_left_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "tie_rod_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "sway_link_left",
+   "b": "front_sway_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "sway_link_left",
+   "b": "lower_arm_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "sway_bar_mount_left",
+   "b": "front_sway_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "sway_bar_mount_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_brake_hose_left",
+   "b": "front_caliper_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_brake_hose_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_brake_hose_left",
+   "b": "upper_arm_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_brake_hose_left",
+   "b": "front_coilover_left_*"
+  },
+  {
+   "type": "range",
+   "expr": "lower_arm_left.miny",
+   "note": "nothing hangs below the brake rotor",
+   "min": 0.15
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_hub_right",
+   "b": "front_knuckle_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_disc_right",
+   "b": "front_hub_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_caliper_right",
+   "b": "front_disc_right",
+   "note": "caliper straddles the rotor without touching"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_caliper_right_pad_*",
+   "b": "front_disc_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_caliper_right",
+   "b": "front_knuckle_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_knuckle_right",
+   "b": "ball_joint_upper_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_knuckle_right",
+   "b": "ball_joint_lower_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "upper_arm_right",
+   "b": "ball_joint_upper_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "lower_arm_right",
+   "b": "ball_joint_lower_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "lower_arm_right",
+   "b": "bushing_lower_*_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "upper_arm_right",
+   "b": "bushing_upper_*_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "bushing_lower_*_right",
+   "b": "front_subframe",
+   "note": "lower arms pivot on the subframe"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "bushing_upper_front_right",
+   "b": "arm_bracket_upper_front_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "bushing_upper_rear_right",
+   "b": "arm_bracket_upper_rear_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "arm_bracket_upper_*_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "ratio",
+   "a": "lower_arm_right.w",
+   "b": "upper_arm_right.w",
+   "min": 1.15,
+   "max": 1.7,
+   "note": "lower arm longer than upper"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_right_lower_eye",
+   "b": "lower_arm_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_right_body",
+   "b": "front_coilover_right_lower_eye"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_right_rod",
+   "b": "front_coilover_right_body"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_right_rod",
+   "b": "front_coilover_right_top_eye"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_right_top_eye",
+   "b": "shock_tower_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "shock_tower_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_right_spring",
+   "b": "front_coilover_right_perch_lower"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_coilover_right_spring",
+   "b": "front_coilover_right_perch_upper"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_right_spring",
+   "b": "front_coilover_right_body"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_right_spring",
+   "b": "upper_arm_right",
+   "note": "spring passes between the upper arm legs"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_right_spring",
+   "b": "shock_tower_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_right_spring",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_coilover_right_spring",
+   "b": "arm_bracket_upper_*_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "tie_rod_right",
+   "b": "tie_rod_end_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "tie_rod_end_right",
+   "b": "front_knuckle_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "tie_rod_right",
+   "b": "rack_boot_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rack_boot_right",
+   "b": "steering_rack"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "tie_rod_right",
+   "b": "lower_arm_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "tie_rod_right",
+   "b": "front_coilover_right_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "tie_rod_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "sway_link_right",
+   "b": "front_sway_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "sway_link_right",
+   "b": "lower_arm_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "sway_bar_mount_right",
+   "b": "front_sway_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "sway_bar_mount_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_brake_hose_right",
+   "b": "front_caliper_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "front_brake_hose_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_brake_hose_right",
+   "b": "upper_arm_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_brake_hose_right",
+   "b": "front_coilover_right_*"
+  },
+  {
+   "type": "range",
+   "expr": "lower_arm_right.miny",
+   "note": "nothing hangs below the brake rotor",
+   "min": 0.15
+  },
+  {
+   "type": "range",
+   "expr": "front_disc_left.h",
+   "note": "massive rotors: ~380 mm",
+   "min": 0.37,
+   "max": 0.39
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "steering_rack",
+   "b": "front_subframe",
+   "note": "rack clamps to the subframe"
+  },
+  {
+   "type": "relation",
+   "kind": "in_front_of",
+   "a": "steering_rack",
+   "b": "front_hub_*",
+   "note": "front-steer rack (visible in the front view)",
+   "tol": 0.08
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "steering_shaft",
+   "b": "steering_rack"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "steering_shaft",
+   "b": "steering_shaft_support"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "steering_shaft_support",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_sway_bar",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_sway_bar",
+   "b": "steering_rack"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "front_sway_bar",
+   "b": "tie_rod_*"
+  },
+  {
+   "type": "symmetric",
+   "part": "lower_arm_*",
+   "axis": "x",
+   "at": 0,
+   "tol": 0.003
+  },
+  {
+   "type": "symmetric",
+   "part": "upper_arm_*",
+   "axis": "x",
+   "at": 0,
+   "tol": 0.003
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "mid_plate",
+   "b": "frame_rail_*",
+   "note": "mid-plate spans the rails"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "bellhousing",
+   "b": "mid_plate"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "gearbox",
+   "b": "bellhousing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "gearbox",
+   "b": "gearbox_mount"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "gearbox_mount",
+   "b": "crossmember_gearbox"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "gearbox_tailhousing",
+   "b": "gearbox"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "driveshaft_yoke_front",
+   "b": "gearbox_tailhousing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "driveshaft",
+   "b": "driveshaft_yoke_front"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "driveshaft",
+   "b": "driveshaft_yoke_rear"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "driveshaft_yoke_rear",
+   "b": "axle_housing",
+   "note": "driveshaft reaches the pinion"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "driveshaft",
+   "b": "driveshaft_loop",
+   "note": "shaft spins inside the safety loop"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "driveshaft",
+   "b": "crossmember_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "driveshaft",
+   "b": "brace_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "driveshaft",
+   "b": "exhaust_pipe_*"
+  },
+  {
+   "type": "relation",
+   "kind": "behind",
+   "a": "axle_housing",
+   "b": "gearbox"
+  },
+  {
+   "type": "relation",
+   "kind": "centered_x",
+   "a": "driveshaft",
+   "b": "gearbox",
+   "tol": 0.005
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "diff_cover",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "behind",
+   "a": "diff_cover",
+   "b": "driveshaft_yoke_rear",
+   "note": "billet cover on the back of the housing"
+  },
+  {
+   "type": "ratio",
+   "a": "axle_housing.h",
+   "b": "rear_disc_left.h",
+   "min": 0.9,
+   "max": 1.15,
+   "note": "rear view: centre section about as tall as the rotors"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_hub_left",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_disc_left",
+   "b": "rear_hub_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_caliper_left",
+   "b": "rear_disc_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_caliper_left_pad_*",
+   "b": "rear_disc_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_caliper_left",
+   "b": "rear_caliper_bracket_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_caliper_bracket_left",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "axle_bracket_lower_left",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "frame_bracket_lower_left",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rod_end_lower_axle_left",
+   "b": "axle_bracket_lower_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rod_end_lower_frame_left",
+   "b": "frame_bracket_lower_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "link_lower_left",
+   "b": "rod_end_lower_axle_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "link_lower_left",
+   "b": "rod_end_lower_frame_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_lower_left",
+   "b": "exhaust_pipe_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_lower_left",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_lower_left",
+   "b": "driveshaft"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "axle_bracket_upper_left",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "frame_bracket_upper_left",
+   "b": "crossmember_mid"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rod_end_upper_axle_left",
+   "b": "axle_bracket_upper_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rod_end_upper_frame_left",
+   "b": "frame_bracket_upper_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "link_upper_left",
+   "b": "rod_end_upper_axle_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "link_upper_left",
+   "b": "rod_end_upper_frame_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_upper_left",
+   "b": "exhaust_pipe_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_upper_left",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_upper_left",
+   "b": "driveshaft"
+  },
+  {
+   "type": "relation",
+   "kind": "above",
+   "a": "link_upper_left",
+   "b": "link_lower_left",
+   "note": "4-link: upper bars above lower bars",
+   "tol": 0.02
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_left_lower_eye",
+   "b": "shock_bracket_lower_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "shock_bracket_lower_left",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_left_top_eye",
+   "b": "shock_bracket_upper_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "shock_bracket_upper_left",
+   "b": "cage_rear_hoop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_left_body",
+   "b": "rear_coilover_left_lower_eye"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_left_rod",
+   "b": "rear_coilover_left_body"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_left_rod",
+   "b": "rear_coilover_left_top_eye"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_left_spring",
+   "b": "rear_coilover_left_perch_lower"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_left_spring",
+   "b": "rear_coilover_left_perch_upper"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_left_spring",
+   "b": "rear_coilover_left_body"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_left_spring",
+   "b": "frame_rail_*",
+   "note": "spring clears the kicked-up rail"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_left_spring",
+   "b": "cage_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_left_spring",
+   "b": "rear_caliper_left*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_left_spring",
+   "b": "rear_disc_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_left_spring",
+   "b": "shock_bracket_upper_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_left_*",
+   "b": "track_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "shock_reservoir_left",
+   "b": "cage_rear_hoop",
+   "note": "remote reservoir clamped to the hoop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "reservoir_hose_left",
+   "b": "shock_reservoir_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "reservoir_hose_left",
+   "b": "rear_coilover_left_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_arb_link_left",
+   "b": "rear_anti_roll_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_arb_link_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_arb_mount_left",
+   "b": "rear_anti_roll_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_arb_mount_left",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "wheelie_bar_bracket_left",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_brake_hose_left",
+   "b": "rear_caliper_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_brake_hose_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_hub_right",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_disc_right",
+   "b": "rear_hub_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_caliper_right",
+   "b": "rear_disc_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_caliper_right_pad_*",
+   "b": "rear_disc_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_caliper_right",
+   "b": "rear_caliper_bracket_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_caliper_bracket_right",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "axle_bracket_lower_right",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "frame_bracket_lower_right",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rod_end_lower_axle_right",
+   "b": "axle_bracket_lower_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rod_end_lower_frame_right",
+   "b": "frame_bracket_lower_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "link_lower_right",
+   "b": "rod_end_lower_axle_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "link_lower_right",
+   "b": "rod_end_lower_frame_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_lower_right",
+   "b": "exhaust_pipe_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_lower_right",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_lower_right",
+   "b": "driveshaft"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "axle_bracket_upper_right",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "frame_bracket_upper_right",
+   "b": "crossmember_mid"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rod_end_upper_axle_right",
+   "b": "axle_bracket_upper_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rod_end_upper_frame_right",
+   "b": "frame_bracket_upper_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "link_upper_right",
+   "b": "rod_end_upper_axle_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "link_upper_right",
+   "b": "rod_end_upper_frame_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_upper_right",
+   "b": "exhaust_pipe_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_upper_right",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "link_upper_right",
+   "b": "driveshaft"
+  },
+  {
+   "type": "relation",
+   "kind": "above",
+   "a": "link_upper_right",
+   "b": "link_lower_right",
+   "note": "4-link: upper bars above lower bars",
+   "tol": 0.02
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_right_lower_eye",
+   "b": "shock_bracket_lower_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "shock_bracket_lower_right",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_right_top_eye",
+   "b": "shock_bracket_upper_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "shock_bracket_upper_right",
+   "b": "cage_rear_hoop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_right_body",
+   "b": "rear_coilover_right_lower_eye"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_right_rod",
+   "b": "rear_coilover_right_body"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_right_rod",
+   "b": "rear_coilover_right_top_eye"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_right_spring",
+   "b": "rear_coilover_right_perch_lower"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_coilover_right_spring",
+   "b": "rear_coilover_right_perch_upper"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_right_spring",
+   "b": "rear_coilover_right_body"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_right_spring",
+   "b": "frame_rail_*",
+   "note": "spring clears the kicked-up rail"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_right_spring",
+   "b": "cage_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_right_spring",
+   "b": "rear_caliper_right*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_right_spring",
+   "b": "rear_disc_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_right_spring",
+   "b": "shock_bracket_upper_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_coilover_right_*",
+   "b": "track_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "shock_reservoir_right",
+   "b": "cage_rear_hoop",
+   "note": "remote reservoir clamped to the hoop"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "reservoir_hose_right",
+   "b": "shock_reservoir_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "reservoir_hose_right",
+   "b": "rear_coilover_right_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_arb_link_right",
+   "b": "rear_anti_roll_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_arb_link_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_arb_mount_right",
+   "b": "rear_anti_roll_bar"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_arb_mount_right",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "wheelie_bar_bracket_right",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_brake_hose_right",
+   "b": "rear_caliper_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_brake_hose_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "count",
+   "part": "link_*",
+   "equals": 4,
+   "note": "4-link"
+  },
+  {
+   "type": "count",
+   "part": "rear_coilover_*_spring",
+   "equals": 2,
+   "note": "dual rear coilovers"
+  },
+  {
+   "type": "count",
+   "part": "shock_reservoir_*",
+   "equals": 2,
+   "note": "remote reservoirs"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "track_bar",
+   "b": "track_bar_rod_ends"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "track_bar_rod_ends",
+   "b": "track_bar_axle_bracket"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "track_bar_rod_ends",
+   "b": "track_bar_frame_bracket"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "track_bar_axle_bracket",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "track_bar_frame_bracket",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "ratio",
+   "a": "track_bar.w",
+   "b": "$scene.w",
+   "min": 0.45,
+   "max": 0.65,
+   "note": "diagonal track bar spans most of the frame width"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "track_bar",
+   "b": "diff_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "track_bar",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "track_bar",
+   "b": "wheelie_bar_bracket_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_anti_roll_bar",
+   "b": "axle_housing"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_anti_roll_bar",
+   "b": "diff_cover"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_anti_roll_bar",
+   "b": "link_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "rear_anti_roll_bar",
+   "b": "wheelie_bar_bracket_*"
+  },
+  {
+   "type": "relation",
+   "kind": "below",
+   "a": "rear_anti_roll_bar",
+   "b": "diff_cover",
+   "note": "rear view: anti-roll bar runs below the axle centre",
+   "tol": 0.12
+  },
+  {
+   "type": "range",
+   "expr": "rear_anti_roll_bar.miny",
+   "note": "nothing hangs below the brake rotors",
+   "min": 0.15
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_pipe_left",
+   "b": "exhaust_flange_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_flange_left",
+   "b": "mid_plate"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_hanger_left",
+   "b": "exhaust_pipe_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_hanger_left",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_left",
+   "b": "crossmember_*",
+   "note": "pipes pass over the dropped gearbox crossmember"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_left",
+   "b": "brace_*",
+   "note": "pipes pass under the bracing"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_left",
+   "b": "gearbox*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_left",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_left",
+   "b": "frame_bracket_*"
+  },
+  {
+   "type": "range",
+   "expr": "exhaust_pipe_left.miny",
+   "note": "exhaust above the rotor bottom",
+   "min": 0.15
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_pipe_right",
+   "b": "exhaust_flange_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_flange_right",
+   "b": "mid_plate"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_hanger_right",
+   "b": "exhaust_pipe_right"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "exhaust_hanger_right",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_right",
+   "b": "crossmember_*",
+   "note": "pipes pass over the dropped gearbox crossmember"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_right",
+   "b": "brace_*",
+   "note": "pipes pass under the bracing"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_right",
+   "b": "gearbox*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_right",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "exhaust_pipe_right",
+   "b": "frame_bracket_*"
+  },
+  {
+   "type": "range",
+   "expr": "exhaust_pipe_right.miny",
+   "note": "exhaust above the rotor bottom",
+   "min": 0.15
+  },
+  {
+   "type": "relation",
+   "kind": "in_front_of",
+   "a": "exhaust_pipe_*",
+   "b": "axle_housing",
+   "note": "plan view: pipes end ahead of the axle",
+   "tol": 0.02
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "fuel_cell",
+   "b": "fuel_cell_cradle"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "fuel_cell_cradle",
+   "b": "frame_rail_*"
+  },
+  {
+   "type": "relation",
+   "kind": "behind",
+   "a": "fuel_cell",
+   "b": "axle_housing",
+   "note": "fuel cell behind the axle"
+  },
+  {
+   "type": "range",
+   "expr": "fuel_cell.cy",
+   "min": 0.63,
+   "note": "iso view: cell stands proud of the rear rails, between them (first written as 'above the rails', which mis-stated the drawing)"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "fuel_cell_cap",
+   "b": "fuel_cell"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "fuel_cell_strap",
+   "b": "fuel_cell"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "surge_tank",
+   "b": "fuel_cell_cradle"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "surge_tank",
+   "b": "fuel_cell"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "fuel_line",
+   "b": "surge_tank"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "fuel_line",
+   "b": "frame_rail_right"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "fuel_line",
+   "b": "cage_*"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "rear_brake_line",
+   "b": "frame_rail_left"
+  },
+  {
+   "type": "relation",
+   "kind": "contact",
+   "a": "parachute_mount",
+   "b": "crossmember_rear"
+  },
+  {
+   "type": "relation",
+   "kind": "behind",
+   "a": "parachute_mount",
+   "b": "fuel_cell"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "fuel_cell",
+   "b": "cage_*"
+  },
+  {
+   "type": "relation",
+   "kind": "no_intersect",
+   "a": "shifter",
+   "b": "driveshaft"
+  }
+ ],
+ "references": []
+}
