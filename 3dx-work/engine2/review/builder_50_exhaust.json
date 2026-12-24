@@ -1,0 +1,36 @@
+{
+ "section": "50_exhaust",
+ "builds_clean": true,
+ "parts": 142,
+ "triangles": 191128,
+ "built": "File: /home/user/3Dx/3dx-work/engine2/sections/50_exhaust.py. Last build (`python3 build.py --only 50_exhaust --out out/50_exhaust/sec.glb`): 142 parts, 191,128 triangles, bounds x -0.408..0.395, y 0.153..0.759, z -0.415..0.235, zero envelope violations.\n\nAll pipe is fabricated-style: pie-cut bends (20 degree segments) with a weld bead ring at every cut, computed saddle/crotch weld seams at every branch, slip-joint bells with hook pegs and coil springs, stepped diameters and cones, straw/purple/blue heat-tint zones at the hot ends.\n\nBank A (-x):\n- exhaust_manifold_a_weldment: head flange plate (x -0.160..-0.172, y 0.525..0.585, z -0.225..0.235, expansion slits), four heat-tinted runners r 0.016, log r 0.025 at x -0.235 / y 0.468, four risers ending in 8 mm flanges with the top face at F.y.\n- 10 flange studs with washers; 16 bolts with washers up through the riser flanges.\n- downpipe_a_1..4 from O1..O4, each with a flange at O and a V-band clamp part; downpipe 3 has an extra mid V-band joint.\n- downpipe_collector_a: trunk stepping r 0.036 to 0.045 with three branch stubs, a lambda sensor bung plus sensor, and open outlet A bored hollow with kit.boolean (2.2 mm wall, rolled lip).\n- 8 slip-joint springs.\n- wastegate_side (purple body, cap, 6 cap bolts, blue boost fitting, V-band) on downpipe 2 at y 0.50, z -0.105.\n\nBank B (+x):\n- header_b_head_flange: plate x 0.160..0.172, y 0.520..0.570, with four port stubs; 10 studs with washers.\n- header_b_primary_1..4, r 0.019, slip-jointed at both ends.\n- header_b_collector_12: 2-into-1 merge with crotch seam, spike and formed cone, plus the wastegate branch.\n- header_b_final_collector: the 3-4 merge, both secondaries r 0.027, the final 2-into-1 merge with spike, a waisted megaphone to open outlet B (hollow via kit.boolean), a bracket tab and a lambda sensor.\n- 5 slip springs.\n- wastegate_b (purple, V-band, cap bolts, fitting) at (0.360, 0.44..0.49, -0.035), feeding a dump tube, the gold valve body with a blue actuator cap at (0.360, 0.50, 0.068..0.122), and a hollow open screamer tip.\n- header_b_support_bracket: foot, arm and two round-bar braces, 2 M8 bolts into the block side and 2 M6 bolt-and-nut sets through the collector tab.",
+ "interface_deviations": [
+  "Hit exactly: riser flange top faces at F1..F4 (y 0.530 / 0.585 / 0.565 / 0.675) with the table radii 0.030 / 0.030 / 0.030 / 0.0225; downpipe flanges start on the O1..O4 planes; outlet A end face centre (-0.265, 0.200, -0.415), r 0.045, facing -z; outlet B end face centre (0.330, 0.330, -0.300), r 0.040, axis (0.20, -0.06, -1) normalised; both head flange plates at the specified x and y.",
+  "Bank B flange plate spans z -0.222..0.228 (PARTS.md gives no z; limited by the envelope z max of 0.23).",
+  "Riser pipes are r 0.017 (riser 4: r 0.012), thinner than the flanges suggest, so that the bolt washers sit flat on the flange ring.",
+  "Downpipe radii: DP1 0.036 (0.36 s, not 0.40 s, to turn inside the 0.086 m gap), DP2 0.028 (0.37 s), DP3 0.036 (0.40 s), DP4 0.017 (0.34 s).",
+  "wastegate_side is at z -0.105 (spec says about -0.12) and its cap ends at x -0.408 (spec -0.410).",
+  "Bank B wastegate is centred at (0.360, 0.465, -0.035) against the spec's 'near (0.36, 0.47, -0.05)'; the gold valve is at (0.360, 0.50, 0.095) against 'near (0.36, 0.50, 0.10)'.",
+  "Downpipe 4 goes outboard over T3 at y 0.725..0.741 (top 0.759, inside the 0.76 envelope) and then down the outside at x -0.388, rather than dropping at once or rising above 0.76.",
+  "Bank B is not a symmetric equal-length 4-2-1: the 3-4 pair merges heading straight down at x 0.337 and joins the 1-2 trunk (x 0.26) in a 50 degree included final merge, because port 4 is only 0.11 m ahead of the outlet.",
+  "The collector A trunk passes about 5 mm outboard of the starter corner near z -0.28, and at z -0.30 it enters the corner of the covers_rear starter envelope box (no contact with any covers_rear part in the combined build)."
+ ],
+ "tdx_issues_remaining": [
+  "Last `tdx verify` on out/50_exhaust/sec.glb: 2 errors, 0 warnings. Both are `floating` islands (bank B, 60 parts; bank A, 53 parts), expected when built alone because they hang on the head, block and turbos. No buried_hardware, loose_hardware, idle_fastener, open_mesh, inverted_normals or hidden.",
+  "Combined build with the other five sections as they stood at that moment (out/50_exhaust/all.glb), overlaps deeper than 0.5 mm between my parts and others, bolts excluded: header_b_support_bracket into engine_block 3.9 mm (cause not identified; unchanged when the bracket was moved along z); exhaust_manifold_a_weldment into t1_turbine_housing 2.9 mm (not localised; riser flange 1 and runner 1 are the candidates); vband_turbine_outlet_4 into t4_turbine_housing 1.9 mm (clamp straddling their outlet flange, intended); charge_collector (intake) into exhaust_manifold_a_weldment 1.7 mm (their part runs at x -0.219..-0.162, y 0.57..0.60 across the top of my flange plate).",
+  "Downpipe 4 overlapped t3_compressor_housing by 4.5 mm in an earlier combined build; after moving and thinning it the pair no longer appears above 0.5 mm.",
+  "The flange studs thread only 4.5 mm into the head (to stay inside the x = +/-0.155 envelope edge)."
+ ],
+ "not_done": [
+  "No reference-image compare (silhouette IoU) was run; review was by reading the tdx lit sheets and close-ups, alone and in the combined build.",
+  "No EGT probes on the primaries, no heat shields, no hanger on outlet A.",
+  "Flange plates have expansion slits and bevels only: no stud holes cut, no port-shaped outline, no gasket.",
+  "The mid-task `--with` build re-ran the other sections' files read-only into out/50_exhaust/all.glb for clearance checks; nothing outside my file and out/50_exhaust/ was written.",
+  "Pipe bodies are solid capped tubes; only outlet A, outlet B, the screamer tip and the two wastegate dump ports are truly hollow."
+ ],
+ "weakest": [
+  "Bank B is compact and partly hidden behind the plenum and alternator in the hero view. It reads as a short cluster with a fat megaphone, not the long sweeping 4-into-1 of the reference, and the final merge is wide (50 degrees included).",
+  "Heat-tint is hard-edged solid colour bands (straw / purple / blue materials), not a gradient, and the long straight runs (the downpipe 3 vertical drop, the collector A trunk) are still plain titanium tube with only a few girth beads.",
+  "Tight or unresolved fits against neighbours: the support bracket foot sits 3.9 mm into the block, the bank A manifold is 2.9 mm into the T1 turbine housing, downpipe 4 only just clears the T3 compressor, and the intake charge_collector crosses the top of my bank A flange plate."
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "section": "60_intake",
+ "builds_clean": true,
+ "parts": 111,
+ "triangles": 151392,
+ "built": "File: /home/user/3Dx/3dx-work/engine2/sections/60_intake.py. Last build (`python3 build.py --only 60_intake --out out/60_intake/sec.glb`): 111 parts, 151,392 triangles, bounds x -0.244..0.385, y 0.519..0.757, z -0.331..0.349, zero envelope violations. Last `tdx verify`: pass, 0 errors, 0 warnings.\n\nWhat is in it:\n- intake_manifold (one weldment): titanium plenum on axis (0.300, 0.628), r 0.042, straight z -0.215..0.315, domed ends to -0.240 / 0.340, blue/violet/straw heat-tint bands at both ends, dome seam welds, mid seam, longitudinal seam, two rolled swages, badge plate with raised \"TURBO 4JJ1\" lettering, bungs for MAP pad, vacuum, boost reference, drain and front dome plug; four tapered runners to the head ports with weld beads and saddle welds; scalloped strip flange x 0.160..0.170, y 0.577..0.619; BOV neck and flange; fuel-rail pedestals; front and rear inlet pipes welded in.\n- 5 M8 flange bolts with washers, between and outside the ports in z.\n- Two band clamps on the plenum near the ends.\n- Purple blow-off valve (body with 8 vent ports, cap, V-band clamp) horizontal on the outer side at z -0.03, reaching x = 0.385; vacuum fitting and hose from the plenum to the BOV nipple.\n- charge_pipe_t1: from E1, forward and up, across the front at y 0.648, z 0.320, with pie-cut weld beads; reducer coupler at E1 and a hump coupler mid-span, two worm-drive clamps on each.\n- charge_collector (one weldment): E2 pipe running under T4 at (-0.164, 0.640), E4 spigot with ball elbow into it, rise to the trunk at (-0.172, 0.722), E3 branch entering the trunk from below, drop behind the cover at z -0.300, rear cross at y 0.628; reducer couplers and two clamps at E2, E3, E4, hump coupler and two clamps on the rear cross.\n- Six steel pipe brackets with split collars, pinch bolt + nut + washers, and a foot bolt each: two on the head front face, two on the head rear face, two on the -x head side above the exhaust flange.\n- Fuel rail above the runners at (0.200, 0.656) with lugs bolted to the pedestals, end plug, pressure sensor, four union nuts, four injector hard lines to four feed fittings on the valve-cover side at x = 0.145.\n- MAP sensor on its pad with bolt, intake temperature sensor on the front pipe, sensor loom with two clips, braided boost-reference line from the rear cross to the plenum, drain plug, front dome plug.\n- Three review rounds done: weld halos toned down, BOV mesh fixed, badge, swages, loom, plugs added.",
+ "interface_deviations": [
+  "Hit exactly: plenum axis (0.300, 0.628), r 0.042, straight -0.215..0.315, domes to -0.240 / 0.340; runner flange x 0.160..0.170, y 0.577..0.619; runner centres (0.160, 0.598, cyl z); coupler faces flat on E1, E2, E3, E4 at the table coordinates; BOV at z -0.03 reaching x 0.385; nothing below y 0.575 on the +x side.",
+  "Trunk of the merged E2/E3/E4 pipe runs at x -0.172, y 0.722 only from z -0.19 rearward. The stated corridor (x -0.17..-0.15, y 0.70..0.74) passes through T4's housing (z -0.1325..-0.055), so the E2 pipe runs UNDER T4 at centreline (-0.164, 0.640), r 0.016, from z -0.03 to -0.14, then rises.",
+  "E4 does not join the trunk directly: a 12.5 mm radius spigot drops from (-0.160, 0.687, -0.075) into the E2 low run. The 37 mm between E4 and the valve cover edge leaves no room for a bend.",
+  "Pipe radii are smaller than the turbo stubs (reducer couplers): E1 pipe r 0.023 against stub 0.030, E2 0.016 against 0.0225, E3 0.016 against 0.027, E4 0.0125 against 0.015, trunk and rear cross 0.021. The gaps between turbos, head and valve cover set these.",
+  "Rear cross pipe centreline is y 0.628, z -0.300 and enters the rear dome axially through an elbow; PARTS gives no height for it.",
+  "E1 cross pipe is at y 0.648, z 0.320 (inside the stated range). After x 0.15 it angles back to z 0.286 and enters the plenum's inboard side wall, not the dome.",
+  "E3 branch leaves the coupler rearward and rises at z -0.2155, in the gap between T3's compressor and turbine. It is at y 0.587..0.595 until x -0.178, so it does not rise 'at once' in the z -0.18 plane; that plane is inside T3's scroll disc.",
+  "Injector lines end on fittings at the valve-cover side x = 0.145, y 0.668, z = cyl z + 0.030, not at the injector caps, to keep the cover lettering clear.",
+  "Couplers butt flat on the E faces and do not slip over the turbo stubs (the stubs belong to turbos)."
+ ],
+ "tdx_issues_remaining": [
+  "None: last tdx verify reports pass with 0 errors and 0 warnings. No floating, hardware, open-mesh or hidden issues with the section built alone."
+ ],
+ "not_done": [
+  "No clearance check against the real turbo, exhaust, cover or front-drive geometry; those files were not built with mine. I only checked against the PARTS datums and the turbo disc/cylinder envelopes. That check shows 1 vertex of charge_collector 1.1 mm inside T3's compressor disc and 5 vertices of charge_pipe_t1 just past x = -0.16 below y 0.61.",
+  "Outside what that check tests, by my hand calculation the E3 branch (r 0.016) leaves the guaranteed keep-out tube around the E3 stub right after its coupler and may clip the lower +x arc of T3's scroll by up to about 8 mm and the top of exhaust runner 4 by a few mm.",
+  "No fuel feed line to the rail and no high-pressure pump: nothing in my scope to connect them to.",
+  "Bolt clearance holes are not cut: tdx counted bolts in clearance holes as loose, so the shanks pass through solid material under the washers.",
+  "Pipes and couplers are solid bodies, not hollow; no open end is visible.",
+  "Worm-drive clamp bands have no perforation slots, and the screw housing is an 8-sided barrel, not a pressed box.",
+  "One mistake to flag: a shared scratch script of mine was overwritten by another builder and I ran it once, which ran `build.py --only 10_castings --out out/10_castings/sec.glb` and that section's tdx verify. It only regenerated that builder's own outputs under out/10_castings/ from their source; I edited none of their files. I moved my scripts to a private scratch folder afterwards."
+ ],
+ "weakest": [
+  "The -x merge area (E2 low run, E4 spigot, E3 branch) is fitted into gaps of 0 to 5 mm around T2, T3, T4, the F4 riser flange and the O4 downpipe, using table envelopes only. It is the most likely place for collisions once the turbos and exhaust are present, and the pipes there are visibly thinner than the turbo outlets.",
+  "The plenum is still the largest plain surface in the hero view: a smooth tube with tint bands, two clamps, swages and a badge. The runners, flange and fuel rail that carry most of the detail sit behind it from that camera.",
+  "The injector feed fittings and the six bracket feet depend on guessed neighbour surfaces: the cover side wall at exactly x = 0.145, the head front/rear faces between y 0.58 and 0.62, and the -x head side strip y 0.588..0.618. If the cover wall is inset or those strips are occupied, the fittings float or the feet clash."
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "section": "30_front_drive",
+ "builds_clean": true,
+ "parts": 162,
+ "triangles": 302180,
+ "built": "File: /home/user/3Dx/3dx-work/engine2/sections/30_front_drive.py. Last build (`python3 build.py --only 30_front_drive --out out/30_front_drive/sec.glb`): 162 parts, 302,180 triangles, bounds x -0.2875..0.3086, y 0.1637..0.5633, z 0.1545..0.3681, outside_envelope = [].\n\nContents:\n- Crank damper at (0, 0.25): cast hub with 5 kidney windows, separate rubber ring pressed between hub and grooved inertia ring (lips r 0.085, rib lands r 0.083), timing marks and balance drillings cut into the ring, M16 centre bolt plus 6 M6 bolts.\n- Timing pointer and crank position sensor, each bolted to the cover face.\n- Pump/cam pulley at (0.105, 0.50), lips r 0.062: 5 spoke windows over a purple hub with backing disc, 5 bolts.\n- Left pulley at (-0.090, 0.495), lips r 0.056: dished, 6 round holes, single M12 centre bolt, dowel.\n- Water pump at (0, 0.415): cast housing with 3 bolted ears and rib, hub flange, smooth cup pulley r 0.045 driven by the belt back, 4 bolts, purple nose cap.\n- Spring tensioner: cast base cup bolted to the cover, exposed torsion spring, cast arm in front of the belt with hex/square drive lug and stop tab, pivot bolt, bearing, purple smooth pulley at (-0.112, 0.370).\n- Back-side idler at (0.175, 0.43): black ribbed polymer pulley, bearing, dust cap and bolt, on a cast bracket (2 bolts into the cover, ribs, pocket) that also carries the slotted alternator adjuster wing.\n- Alternator, axis (0.243, 0.33): front and rear housings with cut windows and slots, bolt lugs and ears; laminated stator band; 2 copper end-winding sets (36 loops each) and an 11-blade internal fan visible through the windows; 4 through-bolts; black rear cover with vents, B+ terminal and plug; 6-rib pulley with nut; cast bracket on the block side (3 bolts, sleeve, web, gussets); M10 pivot bolt with nut; adjuster bolt.\n- Electric A/C compressor at (-0.235, 0.40): finned body with ears and port block, lobed front head with 5 bolts, inverter cover with fins, raised \"e-A/C\" lettering and 4 screws, orange HV connector, rear head, 2 hex port fittings with blue and gold caps, cast bracket on the -x block side (3 bolts), 2 long mount bolts with nuts.\n- One 6-rib serpentine belt, z 0.328..0.348, 5.2 mm thick, computed from pulley tangents: crank, alternator, idler (back), pump pulley, water pump (back), left pulley, tensioner (back). tdx shows it within 0.1 mm of all 7 pulleys with zero overlap.\n\nContext check with the other five sections as they stood at the time: my hubs, brackets, sensor and pointer mate the timing cover and block at gap 0, and no non-fastener part of mine touches a turbo, exhaust or intake part.",
+ "interface_deviations": [
+  "The -x accessory has no belt drive. build.py requires each part to fit inside ONE envelope box, and a belt from the pulleys (box x >= -0.16) to an accessory at x = -0.235 (box x <= -0.16) fits neither, so it would always be reported as a violation. I built an electric, inverter-driven A/C compressor with no pulley. If the lead makes the envelope a union, the belt can be re-routed around a clutch pulley there, but the tensioner would also have to move.",
+  "kit.py has no extrusion or sweep primitive, so I called the private k._new for outline prisms (brackets, lugs, window cutters) and for the belt sweep, and k.bmesh in a final clean-up pass that welds doubles and dissolves degenerate faces. All coordinates still go through k.V.",
+  "Crank pulley: centre (0, 0.25), outer lip r 0.085, as specified.",
+  "Belt plane z 0.328..0.348, as specified. Nothing of mine is beyond z 0.3681 (limit 0.410).",
+  "Alternator: axis (0.243, 0.33), body r 0.065 (x 0.178..0.308), as specified. The body spans z 0.171..0.310; the plug and B+ bolt reach back to about z 0.158; the adjuster ear boss reaches forward to z 0.315 to mate the bracket; the pulley sits in the belt plane.",
+  "A/C compressor: axis (-0.235, 0.40), z 0.1545..0.310 with the HV connector to z 0.3215. Flanges and lobes reach r 0.055 and the port caps reach r 0.0585, against r ~0.055 specified. I moved the ports forward to z 0.262 because at the rear they overlapped the exhaust section's manifold weldment by 1.4 mm.",
+  "Hub bosses start exactly on the cover face z = 0.315; the crank sleeve is r 0.024 there. Bolts thread into the cover or block by 1.2 d; the A/C bracket bolts are shortened to 7 mm so they stay inside x <= -0.16.",
+  "Alternator bracket mates the block at x = 0.170 and the A/C bracket at x = -0.170, both gap 0 against engine_block in the context build."
+ ],
+ "tdx_issues_remaining": [
+  "Last section-alone verify: 3 errors, 0 warnings, all three of the `floating` kind RULES.md says to expect for parts held by another section.",
+  "floating: the A/C compressor assembly (43 parts) is held only by the block side at x = -0.170.",
+  "floating: crank_sensor with its bolt and washer (3 parts) is bolted to the timing cover.",
+  "floating: timing_pointer with its bolt and washer (3 parts) is bolted to the timing cover.",
+  "In the context build with the other five sections none of these islands remain, and no issue names a part of mine.",
+  "No buried_hardware, loose_hardware, idle_fastener, open_mesh, inverted_normals, hidden or degenerate issues."
+ ],
+ "not_done": [
+  "Belt drive to the -x accessory (see the first interface deviation).",
+  "No cast-skin relief (subsurf + displace_noise) on the housings; they rely on bevels and the cast_ material names.",
+  "No hoses or wiring: the compressor ports are capped and the alternator plug, B+ terminal and crank sensor plug have no leads, so nothing runs to nowhere.",
+  "No external alternator fan and no rotor or claw poles; the fan is internal and stops at a short hub.",
+  "No thermostat neck or coolant outlet on the water pump housing.",
+  "The context collision check ran against the other sections' files while they were still being edited; it needs repeating on the final assembly.",
+  "Only tdx preview renders were reviewed (4 build/verify/fix rounds); no Cycles or --realism render."
+ ],
+ "weakest": [
+  "The -x accessory is an unbelted electric compressor, so the serpentine layout has six driven or idling pulleys plus the crank, not a belt-driven A/C. It is the least reference-like part of the section, though mostly hidden in the hero view.",
+  "The crank damper ring's front face is still a broad plain machined band (only a shallow recess, marks and drillings), and the alternator pulley face is a plain dish with a nut. Upper pulleys remain smaller than in the reference drawing because of the envelope and the fixed r 0.085 crank.",
+  "Hand-made approximations: bracket outlines are convex hulls unioned together, so they read a little blobby; the 6 holes in the left pulley cut through its cone and look ragged at the rim; belt ribs sit 0.1 mm clear of the grooves; the alternator-to-idler belt strand passes only about 6 mm from the adjuster bolt head in the front view."
+ ]
+}

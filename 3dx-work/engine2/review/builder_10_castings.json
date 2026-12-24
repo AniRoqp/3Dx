@@ -1,0 +1,31 @@
+{
+ "section": "10_castings",
+ "builds_clean": true,
+ "parts": 107,
+ "triangles": 99628,
+ "built": "File: /home/user/3Dx/3dx-work/engine2/sections/10_castings.py. Last build (`python3 build.py --only 10_castings --out out/10_castings/sec.glb`): 107 parts, 99,628 triangles, bounds x -0.244..0.245, y 0..0.620, z -0.273..0.250, zero envelope violations. Last `tdx verify` with section_spec.json: pass, 0 errors, 0 warnings. Three self-review rounds were done against the rendered sheets and close-ups.\n\n- engine_block (one teal casting, boolean-unioned, 2 mm fillets): crankcase skirt with drafted pan rail and 14 pan-bolt bosses; drafted deck rail; 8 water-jacket barrels; 3 bulkhead ribs plus front (timing) and rear flanges; head-bolt columns; bearing-cap bulges with machined bosses and webs to the pan rail; drafted mount pads and accessory pads at x = +/-0.170; oil-filter boss; main oil gallery (+x) and stiffening rail (-x); gallery, dipstick, coolant-drain and knock-sensor bosses; 6 recessed core-plug pockets; datum pads; V-web; rear bellhousing ring with 5 gusset webs; raised \"4JJ1\", \"ISUZU\" and a casting number; parting flash lines.\n- Block hardware: 6 pressed cup core plugs, 5 main-cap side plugs, 2 gallery plugs, coolant drain plug, oil pressure switch, knock sensor with bolt.\n- cylinder_head (teal): top and bottom rails, flat port faces at x = +/-0.160, 12 real port bores, ribbed -x side, rear face with relief pockets, 2 cam-bore cup plugs, a coolant cover plate with 2 bolts.\n- head_gasket.\n- oil_sump (silver, one casting): drafted shallow tray and deep sump with 6 mm corner fillets, flange, 15 side fins, 7 front gusset-fins sweeping under the tray, 5 rear-slope fins, 16 bolt columns, tray ribs, drain boss, level-sensor boss. Plus blue hex drain plug with copper seal, oil level sensor with 2 bolts, and 18 pan bolts with washers.\n- Engine mounts, both sides: cast bracket (plate, platform, gussets, 4 real bolt holes), 4 M8 bolts, rubber isolator, steel base plate, M10 through-stud with nut and washers.\n- oil_filter (fluted blue can on a steel base) and dipstick_tube (tube, collar and bracket tab as one weldment, with bolt) plus dipstick_handle.",
+ "interface_deviations": [
+  "Sump shallow tray rear wall is at z = -0.2405, not -0.255 (front 0.2155 as specified): the 14.5 mm was needed to seat the two rear pan bolts on the flange, which still runs z -0.258..0.250.",
+  "Head gasket front face is at z = 0.2499, 0.1 mm short of flush with z = 0.250, to avoid z-fighting with the block/head front face; otherwise x +/-0.173, y 0.4985..0.5015, rear z -0.273 as specified.",
+  "Engine mounts reach x = +/-0.244 (spec 0.245); the stud head, base plate and bracket all stay inside y 0.220..0.310, z -0.010..0.090.",
+  "Hit exactly: block x +/-0.170, y 0.150..0.500, z -0.258..0.250 with flat front face; rear ring r 0.135..0.215, z -0.270..-0.258; head x +/-0.160, y 0.500..0.620, z -0.270..0.250 with flat top and port faces; pan rail y 0.150, sump bottom y 0, flange 0.33 wide, tray 0.281 wide.",
+  "Hit exactly: port bores at x = -0.160, y 0.555 (r 0.0175); x = +0.160, y 0.545 (r 0.017); x = +0.160, y 0.598 (r 0.014), all at the four cylinder z centres.",
+  "Oil filter occupies x 0.170..0.245, y 0.1915..0.2685, z -0.2385..-0.1615; dipstick at x -0.185, z 0.113, top y 0.4975.",
+  "Accessory pads are flat at x = +/-0.170 over z 0.150..0.241, y 0.243..0.452; they have no threaded holes because front_drive's bolt positions are unknown.",
+  "Beyond x = +/-0.170 I added a few small parts not listed in PARTS.md: knock sensor to x = -0.187 at (y 0.345, z -0.125); coolant drain plug to x = -0.176 at (0.348, -0.060); oil pressure switch to x = +0.1845 at (0.303, -0.060); main-cap side plugs to +/-0.178 at y 0.214. Exhaust or turbo oil lines may need to avoid or replace them.",
+  "Kit API: kit.boolean's EXACT solver left open and non-manifold edges on tangent or pre-filleted input, so the section uses a local boolean with the MANIFOLD solver through the modifier API plus k._apply. It also uses k._new for drafted prisms, and removes the bevel modifier's 'custom_normal' attribute, which streaked the flat faces. No other file was edited."
+ ],
+ "tdx_issues_remaining": [],
+ "not_done": [
+  "No sand-cast skin relief in the geometry: boolean output has large flat faces and no dense mesh for k.displace_noise, so the cast texture relies on the cast_ material finish in the delivery render.",
+  "Block and sump are closed solids with no internal cavities; bolts thread into solid metal, and only the mount bracket has real bolt holes.",
+  "No bolt holes on the rear ring, front face, head top or port faces for other sections' fasteners.",
+  "No oil-filter adapter housing, oil cooler or lifting eyes: the 5 mm of envelope behind the head rear face and the tight filter box left no room.",
+  "Not checked in a combined build with the other sections (per instructions only --only 10_castings was run)."
+ ],
+ "weakest": [
+  "The cylinder head is still the plainest part: its +x face is a flat machined face with 8 port bores, and its rear relief pockets are only 3.5 mm deep. It reads as a casting only once the manifolds, flanges and valve cover from other sections cover it.",
+  "Fillets are 2-segment 2 mm bevels (faceted) and large faces are perfectly flat; the 4 mm raised lettering and 1.2 mm parting flash are subtle at hero-view distance, so the cast look depends heavily on the shader.",
+  "The engine mount bracket and oil filter are simple: a plate, platform and gusset bracket with no lightening pockets, and a stubby 75 mm filter can spun straight onto a block boss. The rear ring face and the block inside it are bare."
+ ]
+}
