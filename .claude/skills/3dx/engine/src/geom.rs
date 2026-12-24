@@ -102,7 +102,7 @@ impl Bvh {
     pub fn ray(&self, o: Vec3, d: Vec3, tmin: f32, tmax: f32) -> Option<f32> {
         let mut best = tmax;
         let mut hit = false;
-        self.walk_ray(o, d, &mut |t| {
+        self.walk_ray(o, d, &mut |t, _| {
             if t > tmin && t < best {
                 best = t;
                 hit = true;
@@ -112,19 +112,43 @@ impl Bvh {
         hit.then_some(best)
     }
 
-    /// Number of intersections along the ray (for inside/outside parity).
-    pub fn count_hits(&self, o: Vec3, d: Vec3) -> u32 {
-        let mut c = 0;
-        self.walk_ray(o, d, &mut |t| {
+    /// All hits along the ray, sorted, as (t, entering). Hits on a shared edge are de-duplicated.
+    pub fn hits(&self, o: Vec3, d: Vec3) -> Vec<(f32, bool)> {
+        let mut v: Vec<(f32, bool)> = Vec::new();
+        self.walk_ray(o, d, &mut |t, e| {
             if t > 0.0 {
-                c += 1;
+                v.push((t, e));
             }
             f32::INFINITY
         }, f32::INFINITY);
-        c
+        v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+        let scale = self.nodes.first().map(|n| n.bb.size().length()).unwrap_or(1.0);
+        v.dedup_by(|b, a| a.1 == b.1 && (b.0 - a.0).abs() < scale * 1e-6);
+        v
     }
 
-    fn walk_ray(&self, o: Vec3, d: Vec3, f: &mut dyn FnMut(f32) -> f32, tmax0: f32) {
+    /// How many solids contain p (signed crossing count; works for merged, overlapping solids).
+    fn winding_along(&self, p: Vec3, d: Vec3) -> i32 {
+        self.hits(p, d).iter().map(|(_, e)| if *e { -1 } else { 1 }).sum()
+    }
+
+    pub fn winding(&self, p: Vec3) -> i32 {
+        const DIRS: [Vec3; 3] = [
+            Vec3::new(0.5412, 0.7071, 0.4553),
+            Vec3::new(-0.6731, 0.3113, 0.6708),
+            Vec3::new(0.2297, -0.5831, -0.7792),
+        ];
+        let mut w = [self.winding_along(p, DIRS[0]), self.winding_along(p, DIRS[1]), self.winding_along(p, DIRS[2])];
+        w.sort();
+        w[1]
+    }
+
+    /// Point-in-solid test (median of 3 signed-crossing rays).
+    pub fn inside(&self, p: Vec3) -> bool {
+        self.winding(p) >= 1
+    }
+
+    fn walk_ray(&self, o: Vec3, d: Vec3, f: &mut dyn FnMut(f32, bool) -> f32, tmax0: f32) {
         if self.nodes.is_empty() {
             return;
         }
@@ -138,8 +162,8 @@ impl Bvh {
             }
             if n.count > 0 {
                 for t in &self.tris[n.start as usize..(n.start + n.count) as usize] {
-                    if let Some(tt) = ray_tri(o, d, t) {
-                        tmax = f(tt);
+                    if let Some((tt, e)) = ray_tri(o, d, t) {
+                        tmax = f(tt, e);
                     }
                 }
             } else {
@@ -183,20 +207,10 @@ impl Bvh {
         }
         best
     }
-
-    /// Robust-ish point-in-closed-mesh test (majority of 3 parity rays).
-    pub fn inside(&self, p: Vec3) -> bool {
-        const DIRS: [Vec3; 3] = [
-            Vec3::new(0.5412, 0.7071, 0.4553),
-            Vec3::new(-0.6731, 0.3113, 0.6708),
-            Vec3::new(0.2297, -0.5831, -0.7792),
-        ];
-        let votes = DIRS.iter().filter(|d| self.count_hits(p, **d) % 2 == 1).count();
-        votes >= 2
-    }
 }
 
-fn ray_tri(o: Vec3, d: Vec3, t: &[Vec3; 3]) -> Option<f32> {
+/// Returns (t, entering): entering = the ray hits the front (outward) side of the triangle.
+fn ray_tri(o: Vec3, d: Vec3, t: &[Vec3; 3]) -> Option<(f32, bool)> {
     let e1 = t[1] - t[0];
     let e2 = t[2] - t[0];
     let p = d.cross(e2);
@@ -215,7 +229,7 @@ fn ray_tri(o: Vec3, d: Vec3, t: &[Vec3; 3]) -> Option<f32> {
     if v < 0.0 || u + v > 1.0 {
         return None;
     }
-    Some(e2.dot(q) * inv)
+    Some((e2.dot(q) * inv, det > 0.0))
 }
 
 pub fn closest_on_tri(p: Vec3, t: &[Vec3; 3]) -> Vec3 {
@@ -392,7 +406,21 @@ pub fn thickness(bvh: &Bvh, inverted: bool, scene_diag: f32, max_samples: usize)
             if inverted {
                 nrm = -nrm;
             }
-            match bvh.ray(p - nrm * eps, -nrm, 0.0, f32::INFINITY) {
+            // a sample on a face buried inside another merged solid is not on the real surface
+            if bvh.winding(p + nrm * eps) >= 1 {
+                continue;
+            }
+            // walk inward until we leave the union of solids
+            let mut depth = 1;
+            let mut found = None;
+            for (t, entering) in bvh.hits(p - nrm * eps, -nrm) {
+                depth += if entering { 1 } else { -1 };
+                if depth <= 0 {
+                    found = Some(t);
+                    break;
+                }
+            }
+            match found {
                 Some(d) => out.push(d + eps),
                 None => open += 1,
             }

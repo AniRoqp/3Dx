@@ -16,6 +16,11 @@ deterministic (same GLB → same numbers) and takes ~0.1 s for typical models, s
 - `compare_N.png` — reference | model from the matched camera | overlay
   (green = agree, **red = model has extra material, blue = model is missing material**).
 
+## Looking inside
+
+`tdx render model.glb --out DIR --hide 'tire,rim_*,spoke_*'` (or `--only 'spring,damper_*'`) draws a subset and
+re-frames the camera on it. Checks are never affected by `--hide`; it is purely for the visual audit.
+
 ## report.json fields
 
 - `scene`: overall `size_whd`, bounds, `center_of_mass`, `stability_margin` (metres the centre of mass
@@ -34,6 +39,10 @@ deterministic (same GLB → same numbers) and takes ~0.1 s for typical models, s
   test, not a strength simulation — a part glued by one corner counts as supported.
 - **Stability**: mass = density × volume per closed part; the centre of mass must project inside the convex
   hull of the ground-contact points.
+- **Floating islands**: unsupported parts are grouped into connected islands; each island is one error that
+  names its members and the closest gap to the rest of the model — the one place to fix.
+- **Merged solids**: a part made by merging overlapping closed pieces is measured as their union (signed
+  crossing count along rays), so buried faces do not produce false thin walls.
 - **Thickness**: rays cast inward from ~1500 surface samples per part; `p05` is compared with
   `min_thickness`, so one sliver does not fail a part but a thin wall does. Wedges and cone tips
   legitimately taper to zero — judge those by `median`.

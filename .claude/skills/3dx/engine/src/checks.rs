@@ -364,23 +364,56 @@ impl Analysis {
     pub fn physical(&self, spec: &Value) -> Vec<Issue> {
         let mut out = Vec::new();
         let th = &spec["thresholds"];
-        for (i, p) in self.parts.iter().enumerate() {
-            let n = &p.name;
-            if !self.supported[i] && !listed(spec, "allow_floating", n) {
-                let nearest = self
-                    .pairs
-                    .iter()
-                    .filter(|q| q.a == i || q.b == i)
-                    .min_by(|x, y| x.dist.partial_cmp(&y.dist).unwrap())
-                    .map(|q| format!("nearest part '{}' is {:.4} away", self.parts[if q.a == i { q.b } else { q.a }].name, q.dist))
-                    .unwrap_or_else(|| format!("its lowest point is {:.4} above the ground", p.stats.bb.min.y - self.ground_y));
-                out.push(Issue {
-                    severity: "error",
-                    code: "floating",
-                    message: format!("'{n}' is not connected to the ground through any chain of touching parts ({nearest})"),
-                    fix: "move it into contact (gap <= tolerance) with its supporting part, add the missing connector, or list it in allow_floating if the brief really wants it to hover".into(),
-                });
+        // Floating parts, reported once per disconnected island with the gap that would re-attach it.
+        let linked = |q: &Pair| q.dist <= self.tol || q.crossing || q.a_in_b > 0.0 || q.b_in_a > 0.0;
+        let mut comp: Vec<usize> = (0..self.parts.len()).collect();
+        loop {
+            let mut changed = false;
+            for q in self.pairs.iter().filter(|q| linked(q)) {
+                let m = comp[q.a].min(comp[q.b]);
+                if comp[q.a] != m || comp[q.b] != m {
+                    comp[q.a] = m;
+                    comp[q.b] = m;
+                    changed = true;
+                }
             }
+            if !changed {
+                break;
+            }
+        }
+        let mut islands: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
+        for i in 0..self.parts.len() {
+            if !self.supported[i] {
+                islands.entry(comp[i]).or_default().push(i);
+            }
+        }
+        for (_, members) in islands {
+            let bad: Vec<&str> = members.iter().map(|i| self.parts[*i].name.as_str()).filter(|n| !listed(spec, "allow_floating", n)).collect();
+            if bad.is_empty() {
+                continue;
+            }
+            // closest approach between this island and anything outside it
+            let bridge = self
+                .pairs
+                .iter()
+                .filter(|q| members.contains(&q.a) != members.contains(&q.b))
+                .min_by(|x, y| x.dist.partial_cmp(&y.dist).unwrap());
+            let low = members.iter().map(|i| self.parts[*i].stats.bb.min.y).fold(f32::INFINITY, f32::min);
+            let how = match bridge {
+                Some(q) => format!("closest link to the rest of the model: '{}' <-> '{}', gap {:.4} (tolerance {:.4})", self.parts[q.a].name, self.parts[q.b].name, q.dist, self.tol),
+                None => format!("nothing else is near it; its lowest point is {:.4} above the ground", low - self.ground_y),
+            };
+            let shown = if bad.len() > 8 { format!("{}, … (+{} more)", bad[..8].join(", "), bad.len() - 8) } else { bad.join(", ") };
+            out.push(Issue {
+                severity: "error",
+                code: "floating",
+                message: format!("{} part(s) form an island with no chain of touching parts to the ground: {shown}; {how}", bad.len()),
+                fix: "close that one gap (derive the position from the neighbour's surface, or extend/embed the connector) and the whole island becomes supported; use allow_floating only if the brief wants it to hover".into(),
+            });
+        }
+        for (i, p) in self.parts.iter().enumerate() {
+            let _ = i;
+            let n = &p.name;
             if self.ground_explicit && p.stats.bb.min.y < self.ground_y - self.tol {
                 out.push(Issue {
                     severity: "error",
@@ -415,7 +448,7 @@ impl Analysis {
                     });
                 }
             }
-            if p.stats.tris > 0 && p.stats.degenerate * 5 > p.stats.tris {
+            if p.stats.tris > 0 && p.stats.degenerate * 2 > p.stats.tris {
                 out.push(Issue {
                     severity: "warn",
                     code: "degenerate",

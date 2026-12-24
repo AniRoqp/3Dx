@@ -18,7 +18,9 @@ const USAGE: &str = "tdx <command> <model.glb> [options]
 commands
   inspect <glb>                     part table: sizes, positions, thickness, contacts, stability
   render  <glb> --out DIR           labelled contact sheets (lit / depth / parts / normal) + per-view PNGs
-            [--views front,right,back,left,top,iso | all] [--size 512] [--fov 35] [--az A --el E]
+            [--views front,right,back,left,top,iso | all] [--size 448] [--fov 35] [--az A --el E]
+            [--hide 'tire,rim_*'] [--only 'spring,damper_*']   look inside assemblies (auto-zooms)
+            [--singles]                                         also write one PNG per view and kind
   compare <glb> --ref IMG --out DIR compare one reference image
             [--view NAME | --az A --el E | --fit] [--fov 35] [--mask IMG] [--bg-tol 28]
   check   <glb> --spec brief.json   physical checks + brief constraints
@@ -109,7 +111,16 @@ fn run(a: &Args) -> Result<bool, String> {
         return Ok(true);
     }
     let path = a.pos.get(1).ok_or(format!("missing <model.glb>\n\n{USAGE}"))?;
-    let scene = glb::load(path)?;
+    let mut scene = glb::load(path)?;
+    // --hide / --only affect what is drawn (render, compare), never what is checked
+    if matches!(cmd, "render" | "compare") {
+        let pats = |k: &str| -> Vec<String> { a.s(k).map(|v| v.split(',').map(|x| x.to_string()).collect()).unwrap_or_default() };
+        let (hide, only) = (pats("hide"), pats("only"));
+        scene.parts.retain(|p| !hide.iter().any(|g| checks::glob(g, &p.name)) && (only.is_empty() || only.iter().any(|g| checks::glob(g, &p.name))));
+        if scene.parts.is_empty() {
+            return Err("--hide/--only left nothing to draw".into());
+        }
+    }
     match cmd {
         "inspect" => {
             let (spec, _) = load_spec(a)?;

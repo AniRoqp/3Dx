@@ -32,7 +32,7 @@ brief + images ─► brief.json ─► model.mjs ─► model.glb ─► tdx ve
 | `scripts/tdx verify out.glb --spec brief.json --out DIR` | **The gate.** Physical checks + brief constraints + renders + every reference comparison. Exit 0 = pass, 2 = fail. Writes `DIR/report.json`, `sheet_{lit,depth,parts,normal}.png`, `compare_N.png`. |
 | `scripts/tdx inspect out.glb` | Measured table: each part's size/position/thickness, contacts, centre of mass. Use it instead of mental arithmetic. |
 | `scripts/tdx compare out.glb --ref img --fit --out DIR` | One reference image; `--fit` finds the camera angle. |
-| `scripts/tdx render out.glb --out DIR [--az A --el E] [--singles]` | Extra views when you need a closer look. |
+| `scripts/tdx render out.glb --out DIR [--az A --el E] [--hide 'tire,rim_*'] [--only 'spring,damper_*']` | Extra views. `--hide`/`--only` take name globs and auto-zoom on what is left — the way to look **inside** an assembly. |
 | `scripts/tdx diff a.glb b.glb` | Parity between Three.js export and Blender re-export. |
 | `blender -b -P scripts/blender_stage.py -- out.glb --blend x.blend --glb x_blender.glb --render DIR` | Blender stage (or `python3 scripts/blender_stage.py …` with `pip install bpy`). |
 | `node scripts/make_viewer.mjs out.glb viewer.html` | Single-file orbit viewer for the user. |
@@ -49,7 +49,8 @@ References — read when you reach that step:
 - `references/authoring.md` — Three.js modelling recipes (lathe, extrude, tube, CSG, bevel hints), detail and naming rules
 - `references/engine.md` — what each `tdx` number means, how to read the sheets, known limits
 - `references/blender.md` — Blender stage options, finishing hints, parity rules
-- `examples/chair/` — a complete worked model + brief
+- `examples/chair/` — a simple worked model + brief
+- `examples/suspension/` — a 58-part mechanical assembly (wheel, vented brake, double wishbone, coilover) with 69 constraints; copy its helpers and its clearance constraints for any mechanical job
 
 ## Workspace
 
@@ -99,6 +100,16 @@ read darker (farther), protruding things brighter.
 Gate: silhouette IoU ≥ the brief's threshold (default 0.90) on **every** reference; no `height band` hint
 above 0.03 H; all constraints still pass.
 
+**Mechanical assemblies** (engines, suspension, gearboxes, mechanisms) — extra rules:
+- Define the **hard points** first (joint centres, axes, mounting faces) as named vectors; build every part
+  between hard points. Never position a link by eye.
+- Write a `contact` constraint for every joint and a `no_intersect` constraint for every pair that must
+  have running clearance (rotor/caliper, spring/damper, belt/cover, piston/bore, moving link/anything it
+  sweeps past). Clashes between parts are the most common real defect and are invisible from outside.
+- Everything must reach the ground or the declared mounting structure through real connectors
+  (brackets, bolts, bushings). Model the pick-up structure; do not hide gaps behind `allow_floating`.
+- Outer parts hide the mechanism: render inner views with `--hide` and audit those as well.
+
 ### Round 4 — Materials
 Set base colour / roughness / metalness per part from the reference. Use `references[].color.cells` in
 `report.json` (model hex vs reference hex per region) as a guide; lighting in a photo shifts values, so
@@ -136,7 +147,8 @@ user says it is right. The user's satisfaction ends the loop, not a passing repo
 - **Never loosen a constraint or threshold to make a check pass.** Constraints change only when the brief
   changes (user said so) or you find the constraint itself mis-transcribed the brief — say which.
 - **Fix the first error first.** Errors are ordered; later ones are often consequences (a short leg causes
-  `floating`, `unstable` and a failed contact).
+  `floating`, `unstable` and a failed contact). A `floating` error names the whole disconnected island and
+  the single gap that would re-attach it — close that gap; do not patch the island's parts one by one.
 - **Measure, don't assume.** Before positioning a part against another, read the neighbour's real
   min/max from `tdx inspect`.
 - **Stay inside the brief.** Do not add features, change the style, or "improve" the design. If the

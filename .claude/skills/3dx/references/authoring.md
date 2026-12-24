@@ -35,6 +35,18 @@ export default function build({ THREE, addons, params }) {
 8. **Embed joints slightly** (0.5–2 mm) when two parts are glued/welded: it reads as attached and
    avoids light leaks in Blender. Use `no_intersect` only where clearance matters.
 
+## Three traps the engine will catch (seen on the suspension example)
+
+- **Lathe direction.** The order of the profile points decides which side is outside. If `tdx` reports
+  `inverted_normals`, reverse the point list. A closed ring section (tyre, disc, rim) is a loop whose first
+  point equals its last. Walk the loop in **one** direction — a profile that doubles back on itself
+  self-intersects and shows up as a non-zero thickness `open_ratio`.
+- **Tubes are open.** `TubeGeometry` has no end caps. Use the `tube()` helper in
+  `examples/suspension/model.mjs` (adds cap fans on the tube's own end rings) for springs, hoses, cables.
+- **Merged solids are fine.** `mergeGeometries([...])` of overlapping closed pieces (a knuckle made of a
+  block plus necks) is treated as their union by the thickness and inside tests. Each piece must itself
+  be closed.
+
 ## Shape recipes
 
 | Need | Use |
