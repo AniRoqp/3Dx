@@ -22,11 +22,14 @@ commands
             [--hide 'tire,rim_*'] [--only 'spring,damper_*']   look inside assemblies (auto-zooms)
             [--singles]                                         also write one PNG per view and kind
   compare <glb> --ref IMG --out DIR compare one reference image
-            [--view NAME | --az A --el E | --fit] [--fov 35] [--mask IMG] [--bg-tol 28]
+            [--view NAME | --az A --el E | --fit [--az-range lo,hi] [--el-range lo,hi]] [--fov 35] [--mask IMG] [--bg-tol 28] [--fill-holes]
   check   <glb> --spec brief.json   physical checks + brief constraints
   verify  <glb> --spec brief.json --out DIR
                                     everything: check + render + all references; writes report.json
   diff    <a.glb> <b.glb> [--tol T] parity between two exports (e.g. Three.js vs Blender)
+  mask    <image> --out PREFIX      cut one view out of a reference sheet / photo and build its mask
+            [--crop x,y,w,h] [--rotate 90|180|270] [--tol 30] [--open 1] [--close 3] [--keep-all]
+                                    writes PREFIX.png, PREFIX_mask.png, PREFIX_check.png (review this!)
 
 conventions: metres, +Y up, +Z front, +X the viewer's right in the front view. fov 0 = orthographic.
 exit code: 0 pass, 2 verification failed, 1 usage / IO error";
@@ -110,6 +113,9 @@ fn run(a: &Args) -> Result<bool, String> {
         println!("{USAGE}");
         return Ok(true);
     }
+    if cmd == "mask" {
+        return make_mask(a);
+    }
     let path = a.pos.get(1).ok_or(format!("missing <model.glb>\n\n{USAGE}"))?;
     let mut scene = glb::load(path)?;
     // --hide / --only affect what is drawn (render, compare), never what is checked
@@ -136,10 +142,23 @@ fn run(a: &Args) -> Result<bool, String> {
         }
         "compare" => {
             let dir = out_dir(a)?;
-            let r = refcmp::load_ref(a.need("ref")?, a.s("mask"), a.f("bg-tol", 28.0)?)?;
+            let mut r = refcmp::load_ref(a.need("ref")?, a.s("mask"), a.f("bg-tol", 28.0)?)?;
+            if a.opt.contains_key("fill-holes") {
+                r.fill_holes = true;
+                refcmp::fill_holes(&mut r.mask, r.w, r.h);
+            }
             let fov = a.f("fov", 35.0)?;
             let (az, el, fitted) = if a.opt.contains_key("fit") {
-                let (az, el, _) = refcmp::fit_camera(&scene, &r, fov);
+                let rng = |k: &str| -> Result<Option<(f32, f32)>, String> {
+                    match a.s(k) {
+                        None => Ok(None),
+                        Some(v) => {
+                            let p: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                            if p.len() == 2 { Ok(Some((p[0], p[1]))) } else { Err(format!("--{k} expects lo,hi")) }
+                        }
+                    }
+                };
+                let (az, el, _) = refcmp::fit_camera(&scene, &r, fov, rng("az-range")?, rng("el-range")?);
                 (az, el, true)
             } else if let Some(v) = a.s("view") {
                 let (az, el) = raster::view_angles(v).ok_or(format!("unknown view '{v}'"))?;
@@ -173,7 +192,11 @@ fn run(a: &Args) -> Result<bool, String> {
                     let img = rf["image"].as_str().ok_or(format!("references[{i}] needs \"image\""))?;
                     let rp = |p: &str| if std::path::Path::new(p).is_absolute() { p.to_string() } else { format!("{spec_dir}/{p}") };
                     let mask = rf["mask"].as_str().map(rp);
-                    let r = refcmp::load_ref(&rp(img), mask.as_deref(), rf["bg_tol"].as_f64().unwrap_or(28.0) as f32)?;
+                    let mut r = refcmp::load_ref(&rp(img), mask.as_deref(), rf["bg_tol"].as_f64().unwrap_or(28.0) as f32)?;
+                    if rf["fill_holes"].as_bool() == Some(true) {
+                        r.fill_holes = true;
+                        refcmp::fill_holes(&mut r.mask, r.w, r.h);
+                    }
                     let fov = rf["fov"].as_f64().unwrap_or(35.0) as f32;
                     let (az, el, fitted) = if let Some(v) = rf["view"].as_str() {
                         let (az, el) = raster::view_angles(v).ok_or(format!("references[{i}]: unknown view '{v}'"))?;
@@ -181,7 +204,8 @@ fn run(a: &Args) -> Result<bool, String> {
                     } else if rf["az"].is_number() {
                         (rf["az"].as_f64().unwrap() as f32, rf["el"].as_f64().unwrap_or(0.0) as f32, false)
                     } else {
-                        let (az, el, _) = refcmp::fit_camera(&scene, &r, fov);
+                        let rng = |k: &str| rf[k].as_array().filter(|v| v.len() == 2).map(|v| (v[0].as_f64().unwrap_or(0.0) as f32, v[1].as_f64().unwrap_or(0.0) as f32));
+                        let (az, el, _) = refcmp::fit_camera(&scene, &r, fov, rng("az_range"), rng("el_range"));
                         (az, el, true)
                     };
                     let c = refcmp::compare(&scene, &r, az, el, fov)?;
@@ -195,6 +219,13 @@ fn run(a: &Args) -> Result<bool, String> {
                             message: format!("reference[{i}] {img}: silhouette IoU {:.3} < {:.3} (camera az={az:.1} el={el:.1}{})", c.iou, min_iou, if fitted { ", auto-fitted" } else { "" }),
                             fix: if c.hints.is_empty() { format!("open {f} and fix the red (extra) / blue (missing) regions") } else { format!("see {f}; {}", c.hints.join(" | ")) },
                         });
+                    }
+                    if let Some(mn) = rf["min_region_match"].as_f64() {
+                        let d = c.json["color"]["region_match"].as_f64().unwrap_or(0.0);
+                        if d < mn {
+                            issues.push(Issue { severity: "error", code: "interior_mismatch", message: format!("reference[{i}] {img}: only {:.0}% of the 8x8 colour regions match (need {:.0}%)", d * 100.0, mn * 100.0),
+                                fix: c.json["color"]["hints"].as_array().map(|h| h.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" | ")).unwrap_or_default() });
+                        }
                     }
                     if let Some(mx) = rf["max_color_delta"].as_f64() {
                         let d = c.json["color"]["mean_delta_rgb"].as_f64().unwrap_or(0.0);
@@ -226,7 +257,8 @@ fn run(a: &Args) -> Result<bool, String> {
                 // concise stdout: full detail lives in report.json
                 let mut brief = json!({"report": f, "summary": report["summary"], "issues": report["issues"], "renders": report["renders"]});
                 if let Some(r) = report["references"].as_array() {
-                    brief["references"] = Value::Array(r.iter().map(|x| json!({"image": x["image"], "silhouette_iou": x["silhouette_iou"], "pass": x["pass"], "camera": x["camera"], "diff_image": x["diff_image"], "hints": x["hints"]})).collect());
+                    brief["references"] = Value::Array(r.iter().map(|x| json!({"image": x["image"], "silhouette_iou": x["silhouette_iou"], "pass": x["pass"], "camera": x["camera"], "diff_image": x["diff_image"], "hints": x["hints"],
+                        "color_region_match": x["color"]["region_match"], "color_hints": x["color"]["hints"]})).collect());
                 }
                 print(&brief);
             } else {
@@ -353,4 +385,47 @@ fn render_views(scene: &glb::Scene, a: &Args, dir: &str) -> Result<Vec<String>, 
         files.push(f);
     }
     Ok(files)
+}
+
+fn make_mask(a: &Args) -> Result<bool, String> {
+    let path = a.pos.get(1).ok_or("mask needs an image path")?;
+    let prefix = a.need("out")?;
+    if let Some(d) = std::path::Path::new(prefix).parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    let mut im = image::open(path).map_err(|e| format!("cannot open {path}: {e}"))?.to_rgb8();
+    if let Some(c) = a.s("crop") {
+        let v: Vec<u32> = c.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        if v.len() != 4 || v[0] + v[2] > im.width() || v[1] + v[3] > im.height() || v[2] < 8 || v[3] < 8 {
+            return Err(format!("--crop x,y,w,h must lie inside the {}x{} image", im.width(), im.height()));
+        }
+        im = image::imageops::crop_imm(&im, v[0], v[1], v[2], v[3]).to_image();
+    }
+    im = match a.s("rotate") {
+        Some("90") => image::imageops::rotate90(&im),
+        Some("180") => image::imageops::rotate180(&im),
+        Some("270") => image::imageops::rotate270(&im),
+        Some(o) => return Err(format!("--rotate {o}: use 90, 180 or 270 (clockwise)")),
+        None => im,
+    };
+    let (w, h) = (im.width() as usize, im.height() as usize);
+    let rgb = im.into_raw();
+    let m = refcmp::make_mask(&rgb, w, h, a.f("tol", 30.0)?, a.f("open", 1.0)? as usize, a.f("close", 3.0)? as usize, a.opt.contains_key("keep-all"));
+    let cover = m.iter().filter(|x| **x).count() as f32 / (w * h) as f32;
+    Rgb::from(w, h, rgb.clone()).save(&format!("{prefix}.png"))?;
+    Rgb::from(w, h, m.iter().flat_map(|x| if *x { [255u8; 3] } else { [0u8; 3] }).collect()).save(&format!("{prefix}_mask.png"))?;
+    // review image: original with the background tinted red, so mask errors are obvious
+    let mut chk = rgb;
+    for i in 0..w * h {
+        if !m[i] {
+            chk[i * 3] = chk[i * 3].saturating_add(110);
+            chk[i * 3 + 1] /= 3;
+            chk[i * 3 + 2] /= 3;
+        }
+    }
+    Rgb::from(w, h, chk).save(&format!("{prefix}_check.png"))?;
+    print(&json!({"image": format!("{prefix}.png"), "mask": format!("{prefix}_mask.png"), "check": format!("{prefix}_check.png"),
+        "size": [w, h], "foreground_cover": refcmp::r3(cover),
+        "note": "open the check image: red tint = treated as background. Re-run with a different --tol/--crop if the object is cut or background leaks in."}));
+    Ok(true)
 }

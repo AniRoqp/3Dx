@@ -333,9 +333,11 @@ pub fn stats(tris: &[[Vec3; 3]], scene_diag: f32) -> Stats {
     let mut boundary = 0;
     let mut nonmanifold = 0;
     for (_, (f, b)) in &edges {
+        // closed <=> every edge is used as often forward as backward (the surface has no boundary).
+        // This also accepts merged solids whose faces coincide (an edge shared 2+2 times).
         if f + b == 1 {
             boundary += 1;
-        } else if !(*f == 1 && *b == 1) {
+        } else if f != b {
             nonmanifold += 1;
         }
     }

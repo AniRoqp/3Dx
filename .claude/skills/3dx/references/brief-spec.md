@@ -91,6 +91,15 @@ Use `"tol"` on a relation to override the slack.
   the engine searches for the best-matching angle**. Once the fitted angle is stable, pin it with
   `az`/`el` so later iterations are compared from the same place (a wrong model can otherwise "improve"
   by turning the camera).
+- `az_range: [lo, hi]`, `el_range: [lo, hi]` restrict the automatic camera search. **Always give them when
+  the view label tells you roughly where the camera is** ("front-right 3/4 from above" → `az_range [15,75]`,
+  `el_range [10,50]`): filled outlines of compact objects are ambiguous and an unrestricted fit can pick a
+  view from below or behind with a high score.
+- `fill_holes: true` compares outer outlines only (interior gaps filled in both masks). Use it when the
+  reference has dark interior regions that the mask cannot separate from the background.
+- `min_region_match` (0–1, optional): fail when fewer than this share of the 8×8 colour regions agree
+  (model albedo vs reference). Experimental and lighting-sensitive; leave it unset unless the reference is
+  evenly lit, and read `color.hints` instead.
 - `fov`: 35 default; use `0` (orthographic) for drawings/blueprints, 20–30 for telephoto product shots,
   50–70 for phone photos taken close.
 - Foreground is found from alpha if present, otherwise from the border colour (`bg_tol`, default 28).

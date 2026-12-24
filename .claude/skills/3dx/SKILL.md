@@ -33,6 +33,7 @@ brief + images ─► brief.json ─► model.mjs ─► model.glb ─► tdx ve
 | `scripts/tdx inspect out.glb` | Measured table: each part's size/position/thickness, contacts, centre of mass. Use it instead of mental arithmetic. |
 | `scripts/tdx compare out.glb --ref img --fit --out DIR` | One reference image; `--fit` finds the camera angle. |
 | `scripts/tdx render out.glb --out DIR [--az A --el E] [--hide 'tire,rim_*'] [--only 'spring,damper_*']` | Extra views. `--hide`/`--only` take name globs and auto-zoom on what is left — the way to look **inside** an assembly. |
+| `scripts/tdx mask sheet.jpg --out refs/front --crop x,y,w,h [--rotate 270]` | Cut one view out of a reference sheet/photo and build its mask (graded backgrounds, grid lines, floor shadows). **Read the `_check.png` it writes.** |
 | `scripts/tdx diff a.glb b.glb` | Parity between Three.js export and Blender re-export. |
 | `blender -b -P scripts/blender_stage.py -- out.glb --blend x.blend --glb x_blender.glb --render DIR` | Blender stage (or `python3 scripts/blender_stage.py …` with `pip install bpy`). |
 | `node scripts/make_viewer.mjs out.glb viewer.html` | Single-file orbit viewer for the user. |
@@ -66,6 +67,10 @@ executed in this turn**. Each round typically takes several build→verify itera
 1. Read every reference image with the Read tool. For each, write down: which view it is (front / 3-quarter…),
    the part inventory, and **pixel-measured proportions** (overall W:H, where each part starts/ends as a
    fraction of total height, relative thicknesses). Note what is occluded and therefore assumed.
+   A multi-view sheet is several references: cut each view with `tdx mask` (crop out captions), rotate the
+   plan view so the front points down, and write down which engine camera each label means
+   (a drawing's "right side" may be the camera at −X = engine view `left`). Note where the views
+   **contradict each other** — generated sheets often do — decide which views win, and tell the user.
 2. Fix real-world scale. If the user gave no dimension, anchor to a known object size (a chair seat is
    ~0.45 m high, a mug ~0.095 m, a door 2.0 m) and say which anchor you used.
 3. Write `brief.json` (schema in `references/brief-spec.md`): one constraint per claim in the brief —
@@ -156,6 +161,11 @@ user says it is right. The user's satisfaction ends the loop, not a passing repo
 - **One change set per iteration**, then verify. If the same check fails three iterations in a row,
   stop tweaking: re-read the hint, inspect the specific parts, and reconsider the construction approach.
 - A passing report is necessary, not sufficient — the visual audit in Round 5 is part of the gate.
+- **Silhouette IoU measures the outline only.** On a dense object (engine, gearbox, robot) a blocky model
+  can reach 0.85+ while looking nothing like the reference inside the outline. Say so. Report the detail
+  level honestly (blockout / structure-correct / reference-level) next to the IoU, compare the lit sheet
+  with the reference side by side, and keep going through Round 3 until the *inside* matches too.
+  `color.region_match` and `color_hints` in the report are a rough aid for this, not proof.
 
 ## Iteration report (keep it short)
 

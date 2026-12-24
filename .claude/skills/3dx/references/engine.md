@@ -52,6 +52,12 @@ re-frames the camera on it. Checks are never affected by `--hide`; it is purely 
   canvas, aligned (±2 px, ±2 % refinement) and compared with a 1-pixel boundary tolerance. Identical
   shapes score 1.00; a 3 % dimension error on a thin-membered object scores ≈ 0.96; a different design
   scores < 0.7. It sees only the outline — interior features need the visual audit and constraints.
+- **Reference masks** (`tdx mask`): background colour is interpolated from the four corners (handles
+  vignettes), thin lines are removed by opening, gaps closed, holes filled, largest blob kept. Always look
+  at `*_check.png` (background tinted red) before trusting a mask.
+- **Interior check** (`color.region_match`, `color.hints`): 8×8 grid of mean model albedo vs mean reference
+  colour inside both masks. Unlit albedo against a shaded photo scores low even when correct, so use it to
+  spot "wrong part in this region", not as a score to chase.
 - **Camera fit**: 216 coarse + 81 fine orbit views scored by IoU. Symmetric objects have several equally
   good answers; pin `az`/`el` once you agree with the fit.
 - **Colour**: mean albedo vs mean reference colour per region. Advisory — photos include lighting.
