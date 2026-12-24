@@ -19,26 +19,28 @@ TURBOS = [
     dict(t="t1", orf=0.042, c=(-0.265, 0.630, 0.250), s=0.100, F=(-0.265, 0.530, 0.180), fr=0.030,
          E=(-0.230, 0.554, 0.300), O=(-0.265, 0.630, 0.145), act=135.0, d=0.004, lr=0.0035, la=0.30,
          feed_ang=60.0, drain_ang=-40.0, bj_f=((HEAD_X, 0.611, 0.220), NX), bj_d=((HEAD_X, 0.593, 0.220), NX), ds_f=(-0.5, 1.0, 0.0), ds_d=(-1.0, 0.3, 0.0),
-         feed_pts=[(-0.182, 0.686, 0.220)], drain_pts=[]),
+         feed_pts=[(-0.182, 0.686, 0.220)], drain_pts=[], shield=(60.0, 126.0), relief=0.04),
     # T2/T3: the charge pipes from E2/E3 fill the inboard side of the cartridge gap, so both lines leave low
     # on the inboard side and run rearward to banjos behind those pipes.
     dict(t="t2", orf=0.034, c=(-0.270, 0.660, 0.020), s=0.075, F=(-0.270, 0.585, -0.033), fr=0.030,
          E=(-0.244, 0.603, 0.028), O=(-0.270, 0.660, -0.059), act=135.0, d=0.004, lr=0.0035, la=0.34,
-         feed_ang=-25.0, drain_ang=-60.0, bj_f=((HEAD_X, 0.611, -0.020), NX), bj_d=((HEAD_X, 0.593, -0.020), NX), ds_f=(-1.0, 0.2, 0.15), ds_d=(-1.0, 0.15, 0.1),
-         feed_pts=[(-0.208, 0.622, -0.012), (-0.195, 0.616, -0.017)],
+         feed_ang=-25.0, drain_ang=-60.0,  # both banjos low on the head face (y 0.593), under the E2 collector elbow / low run
+         # drain at z -0.020, feed at z -0.066: intake's low-run bracket (z -0.0505 ... -0.0325) stands between them
+         bj_f=((HEAD_X, 0.593, -0.066), NX), bj_d=((HEAD_X, 0.593, -0.020), NX), ds_f=(-1.0, 0.12, 0.25), ds_d=(-1.0, 0.15, 0.1),
+         feed_pts=[(-0.209, 0.618, -0.024), (-0.203, 0.603, -0.048)],
          drain_pts=[(-0.225, 0.603, -0.008), (-0.205, 0.598, -0.015)]),
     dict(t="t3", orf=0.042, c=(-0.275, 0.655, -0.190), s=0.090, F=(-0.275, 0.565, -0.253), fr=0.030,
          E=(-0.243, 0.587, -0.180), O=(-0.275, 0.655, -0.2845), act=135.0, d=0.004, lr=0.0035, la=0.33,
          feed_ang=-25.0, drain_ang=-60.0, # T3: the E3 pipe and the trunk bracket take the head side face, so the banjos sit on the head REAR face.
          bj_f=((-0.146, 0.606, HEAD_REAR_Z), NZ), bj_d=((-0.146, 0.588, HEAD_REAR_Z), NZ), ds_f=(-1.0, 0.08, 0.0), ds_d=(-1.0, -0.05, 0.0),
          feed_pts=[(-0.200, 0.612, -0.229), (-0.197, 0.607, -0.250), (-0.188, 0.6045, -0.2715)],
-         drain_pts=[(-0.222, 0.586, -0.229), (-0.205, 0.584, -0.252), (-0.192, 0.586, -0.2715)]),
+         drain_pts=[(-0.222, 0.586, -0.229), (-0.205, 0.584, -0.252), (-0.192, 0.586, -0.2715)], shield=(60.0, 126.0)),
     # T4: inboard is taken by the E4 coupler and the E2 low run, so both lines leave outboard and pass under T4.
     dict(t="t4", orf=0.022, c=(-0.200, 0.725, -0.080), s=0.050, F=(-0.200, 0.675, -0.115), fr=0.0225,
          E=(-0.182, 0.687, -0.075), O=(-0.200, 0.725, -0.1325), act=150.0, d=0.003, lr=0.0025, la=0.30,
          feed_ang=215.0, drain_ang=255.0, bj_f=((HEAD_X, 0.611, -0.088), NX), bj_d=((HEAD_X, 0.593, -0.088), NX), ds_f=(-1.0, 0.2, 0.0), ds_d=(-1.0, 0.35, 0.0),
          feed_pts=[(-0.231, 0.685, -0.094), (-0.229, 0.657, -0.091), (-0.219, 0.633, -0.089)],
-         drain_pts=[(-0.212, 0.672, -0.091), (-0.209, 0.648, -0.089), (-0.199, 0.622, -0.088)]),
+         drain_pts=[(-0.212, 0.672, -0.091), (-0.209, 0.648, -0.089), (-0.199, 0.622, -0.088)], shield=(66.0, 138.0)),
 ]
 
 # ------------------------------------------------------------------ proportions (in units of s)
@@ -48,10 +50,12 @@ R_CFL = 0.48           # compressor-side flange radius
 A_TF = 0.46            # cartridge rear face / turbine housing front face
 R_TFL = 0.56           # turbine-side flange radius
 C_SCROLL_A = -0.14     # compressor scroll plane
-C_R0, C_R1 = 0.07, 0.19    # compressor scroll tube radius small end -> outlet
+C_R0, C_R1 = 0.035, 0.19   # compressor scroll tube radius small end -> outlet
 OFT = 0.005            # outlet V-band flange thickness (the exhaust downpipe flange + clamp mate it at O)
 T_SCROLL_A = 0.7575    # turbine scroll plane
-T_R0, T_R1 = 0.2225, 0.07  # turbine scroll tube radius inlet -> tail
+SH_RI = 0.97           # heat shield inner radius (sheet stands off the 0.93 s turbine housing)
+SH_BOLT_A = 0.79       # axial station of the heat-shield bolts
+T_R0, T_R1 = 0.2225, 0.045 # turbine scroll tube radius inlet -> tail
 
 
 def build(k):
@@ -206,6 +210,13 @@ def _turbo(k, M, cfg):
         rad.append(r * s)
     scroll = k.tube(f"_{t}_ch_scroll", pts, rad, M["alu"], seg=32)
     pieces.append(scroll)
+    # cast parting-line bead along the outer equator of the scroll
+    bpts, th = [], 40.0
+    while th <= th_end - 10.0 + 1e-6:
+        r = C_R0 + (C_R1 - C_R0) * (th + 20.0) / 270.0
+        bpts.append(pol(0.60 + 2 * r - 0.004, th, C_SCROLL_A))
+        th += 10.0
+    pieces.append(k.tube(f"_{t}_ch_parting", bpts, max(0.0009, 0.013 * s), M["alu"], seg=8))
 
     # outlet stub: a machined pipe end with hose bead, flat annular face exactly at E.x, facing +x
     L, ro = 0.22 * s, 0.30 * s
@@ -296,15 +307,30 @@ def _turbo(k, M, cfg):
     th = -75.0
     while th <= 250.0 + 1e-6:
         r = T_R0 + (T_R1 - T_R0) * max(0.0, th + 60.0) / 310.0
+        if th < -25.0:                     # throat relief (T1: exhaust runner 1 passes just under the scroll entry)
+            r -= cfg.get("relief", 0.0) * min(1.0, (-25.0 - th) / 35.0)
         pts.append(pol(0.485 + r, th, T_SCROLL_A))
         rad.append(r * s)
         th += 15.0
     tscroll = k.tube(f"_{t}_th_scroll", pts, rad, M["iron"], seg=32)
     k.displace_noise(tscroll, 0.00035, 0.006, seed=int(t[1]))
-    under = k.box(f"_{t}_th_under", (F[0], F[1] + 0.002 - 0.1, F[2]), (0.4, 0.2, 0.4), M["iron"])
-    k.boolean(tscroll, under, "DIFFERENCE")
     k.smooth(tscroll)
     tparts.append(tscroll)
+    # cast parting-line bead along the outer equator of the turbine scroll
+    bpts, th = [], -45.0
+    while th <= 240.0 + 1e-6:
+        r = T_R0 + (T_R1 - T_R0) * max(0.0, th + 60.0) / 310.0
+        bpts.append(pol(0.485 + 2 * r - 0.006, th, T_SCROLL_A))
+        th += 10.0
+    tparts.append(k.tube(f"_{t}_th_parting", bpts, max(0.001, 0.016 * s), M["iron"], seg=8))
+    # heat-shield standoff bosses
+    sh = cfg.get("shield")
+    sbd = max(0.003, 0.04 * s)
+    sh_ang = []
+    if sh:
+        sh_ang = [sh[0] + 0.22 * (sh[1] - sh[0]), sh[0] + 0.78 * (sh[1] - sh[0])]
+        for i, ang in enumerate(sh_ang):
+            tparts.append(k.cyl(f"_{t}_th_shield_boss{i}", pol(0.58, ang, SH_BOLT_A), pol(SH_RI - 0.005, ang, SH_BOLT_A), 1.5 * sbd, M["iron"], r2=1.15 * sbd, seg=24))
     rb = fr - 0.009
     tparts.append(_lat(k, f"_{t}_th_flange", [(0, 0.006), (rb, 0.006), (rb, 0), (fr, 0), (fr, 0.007), (fr - 0.001, 0.008), (0, 0.008)],
                        F, (0, 1, 0), M["iron"], 64))
@@ -325,10 +351,33 @@ def _turbo(k, M, cfg):
     _lat(k, f"{t}_egt_probe_plug", [(0, 0), (hx, 0), (hx, 0.05 * s), (0.6 * hx, 0.065 * s), (0.6 * hx, 0.11 * s), (0, 0.11 * s)],
          pol(eg_r + 0.03 - 0.0005 / s, eg_ang, T_SCROLL_A), rdir(eg_ang), M["steel"], 6)
 
+    # ---------------------------------------------------------------- stamped heat shield over the turbine housing
+    if sh:
+        tsh = max(0.0016, 0.02 * s) / s
+        ro_, ri_ = SH_RI + tsh, SH_RI
+        a0, a1 = 0.52, 0.93
+        skin = k.lathe(f"_{t}_hs_skin", S([
+            (0.76, a0), (ro_ - 0.01, a0), (ro_, a0 + 0.01), (ro_, 0.585), (ro_ + 0.016, 0.60), (ro_ + 0.016, 0.635), (ro_, 0.65),
+            (ro_, a1 - 0.012), (ro_ + 0.014, a1), (ro_ + 0.014 - tsh, a1), (ri_, a1 - 0.012 - 0.3 * tsh), (ri_, 0.65), (ri_ + 0.016, 0.635), (ri_ + 0.016, 0.60), (ri_, 0.585),
+            (ri_, a0 + tsh), (0.76, a0 + tsh)]), c, SH, M["steel"], 96)
+        for i, (ang, sg) in enumerate(((sh[0], 1.0), (sh[1], -1.0))):   # trim to the angular span
+            n = tdir(ang)
+            n = (n[0] * sg, n[1] * sg, 0.0)
+            slab = k.cyl(f"_{t}_hs_trim{i}", P(0, 0, 0.3), _add(P(0, 0, 0.3), n, 2.0 * s), 4 * s, M["steel"], seg=4)
+            k.boolean(skin, slab, "INTERSECT")
+        hs = [skin]
+        for i, ang in enumerate(sh_ang):       # flat bolt pads pressed into the sheet
+            hs.append(k.cyl(f"_{t}_hs_pad{i}", pol(SH_RI - 0.005, ang, SH_BOLT_A), pol(ro_ + 0.008, ang, SH_BOLT_A), 1.45 * sbd, M["steel"], seg=24))
+        shield = k.join(f"{t}_turbine_heat_shield", hs)
+        k.smooth(shield)
+        for i, ang in enumerate(sh_ang):
+            u = rdir(ang)
+            k.fasten(f"{t}_heat_shield_{i}", pol(ro_ + 0.008, ang, SH_BOLT_A), (-u[0], -u[1], 0.0), sbd, (tsh + 0.013) * s, nut=False, thread=1.6 * sbd)
+
     # ---------------------------------------------------------------- V-band clamps
     d = cfg["d"]
-    _vband(k, M, f"{t}_compressor_vband", c, SH, R_CFL * s, s, (A_CF - FT) * s, (A_CF + FT) * s, rdir(95.0), tdir(95.0), d, depth=0.035, over=min(0.0025, 0.036 * s))
-    _vband(k, M, f"{t}_turbine_vband", c, SH, R_TFL * s, s, (A_TF - FT) * s, (A_TF + FT) * s, rdir(110.0), tdir(110.0), d)
+    _vband(k, M, f"{t}_compressor_vband", c, SH, R_CFL * s, s, (A_CF - FT) * s, (A_CF + FT) * s, rdir(95.0), tdir(95.0), d, depth=0.035, over=0.04 * s)
+    _vband(k, M, f"{t}_turbine_vband", c, SH, R_TFL * s, s, (A_TF - FT) * s, (A_TF + FT) * s, rdir(110.0), tdir(110.0), d, over=max(0.0025, 0.045 * s))
 
     # ---------------------------------------------------------------- wastegate actuator
     tb = max(0.002, 0.025 * s)             # bracket thickness

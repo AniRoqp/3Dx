@@ -26,8 +26,8 @@ R_LOW = 0.016              # E2 run under T4
 LOW_X, LOW_Y = -0.164, 0.640
 R_TRUNK = 0.021
 TRUNK_X, TRUNK_Y = -0.172, 0.722
-REAR_Y, REAR_Z = 0.628, -0.300
-R_E3P = 0.016
+REAR_Y, REAR_Z = 0.628, -0.303
+R_E3P = 0.0145
 R_E4P = 0.0125
 RAIL_X, RAIL_Y, RAIL_R = 0.200, 0.656, 0.008
 BOV_Z = -0.030
@@ -107,6 +107,9 @@ def build(k):
     tint = k.mat("brushed_heat_tint", 0x5B4BD6, 0.3, 0.9)
     straw = k.mat("brushed_tint_straw", 0xB8935A, 0.32, 0.9)
     tblue = k.mat("brushed_tint_blue", 0x2468D8, 0.3, 0.9)
+    tpurp = k.mat("brushed_tint_purple", 0x7A3FB0, 0.3, 0.9)
+    tbronze = k.mat("brushed_tint_bronze", 0x9A6A48, 0.32, 0.9)
+    cast = k.mat("cast_alu_silver", 0xC9CCD1, 0.4, 0.85)
     beadm = k.mat("brushed_weld_bead", 0xBDB5A6, 0.5, 0.85)
     flm = k.mat("brushed_alu_flange", 0xB7B9BD, 0.38, 0.9)
     sil = k.mat("rubber_silicone_blue", 0x1B3A9E, 0.55, 0.0)
@@ -122,23 +125,27 @@ def build(k):
     def ring(p, axis, r_in, r_out, w, material, seg=40):
         return k.lathe(uid("ring"), [(r_in, -w), (r_out, -w), (r_out, w), (r_in, w)], p, axis, material, seg)
 
-    def weld(p, t, r, hot=True, seg=36):
-        """Weld bead around a pipe of radius r at p (pipe axis t) with its heat-tint halo."""
-        h, w = 0.0010, 0.0017
+    def weld(p, t, r, hot=True, seg=36, sc=1.0):
+        """Weld bead round a pipe of radius r at p (pipe axis t) with a short graded temper zone either side:
+        blue next to the bead, then purple, then straw (nested rings, each a little prouder than the last)."""
+        bs = min(sc, 1.6)
+        h, w = 0.0010 * bs, 0.0017 * bs
         out = [k.lathe(uid("bead"), [(r - 0.0006, -w), (r + 0.6 * h, -0.7 * w), (r + h, 0), (r + 0.6 * h, 0.7 * w),
                                      (r - 0.0006, w)], p, t, beadm, seg)]
-        out.append(ring(p, t, r - 0.0006, r + 0.00028, 0.0036, straw, seg))
-        if hot:
-            out.append(ring(p, t, r - 0.0006, r + 0.00048, 0.0024, tint, seg))
+        zones = ((0.0050, straw, 0.00018), (0.0038, tpurp, 0.00030), (0.0027, tblue, 0.00042)) if hot else \
+                ((0.0036, straw, 0.00018), (0.0026, tbronze, 0.00030))
+        for hw, m, pr in zones:
+            out.append(ring(p, t, r - 0.0006, r + pr, hw * sc, m, seg))
         return out
 
-    def end_tint(p, d, r, n=3):
-        """Blue -> violet -> straw temper colours on a pipe end; p = pipe end, d = direction into the pipe."""
+    RAMP = ((straw, 0.00018), (tbronze, 0.00026), (tpurp, 0.00034), (tint, 0.00042), (tblue, 0.00050))   # cool -> hot
+
+    def end_tint(p, d, r, n=5):
+        """Graded temper colours on a pipe end (hot end at p, fading along d into the pipe)."""
         d = _unit(d)
-        out, a = [], 0.0005
-        for wdt, m, pr in ((0.007, tblue, 0.0005), (0.005, tint, 0.0004), (0.005, straw, 0.0003))[:n]:
-            out.append(ring(_add(p, _mul(d, a + wdt / 2)), d, r - 0.0006, r + pr, wdt / 2, m))
-            a += wdt
+        out = []
+        for (m, pr), wdt in list(zip(RAMP, (0.0150, 0.0122, 0.0096, 0.0070, 0.0042)))[5 - n:]:
+            out.append(ring(_add(p, _mul(d, 0.0005 + wdt / 2)), d, r - 0.0006, r + pr, wdt / 2, m))
         return out
 
     def pipe(pts, r, R=0.03, cut=math.radians(30), material=None, hot=False, seg=32):
@@ -193,7 +200,7 @@ def build(k):
         bt = 0.0010 * s
         band = k.lathe(uid("band"), [(r - 0.0004, -width / 2), (r + bt, -width / 2), (r + bt, width / 2),
                                      (r - 0.0004, width / 2)], c, a, steel, 48)
-        hr, hl = 0.0034 * s, 0.0062 * s
+        hr, hl = 0.0037 * s, 0.0066 * s
         hc = _add(c, _mul(u, r + bt + hr * 0.62))
         house = k.cyl(uid("house"), _add(hc, _mul(t, -hl)), _add(hc, _mul(t, hl)), hr, steel, seg=8)
         tail = k.cyl(uid("tail"), _add(c, _add(_mul(u, r + bt * 0.6), _mul(t, -hl * 2.1))),
@@ -204,11 +211,11 @@ def build(k):
                        _add(hc, _mul(t, hl + 0.0018 * s)), t, steel, 6)
         return k.join(name, [band, house, tail, shank, head])
 
-    def clamp_pair(name, p0, axis, L, r0, r1, hint, width=0.0065):
+    def clamp_pair(name, p0, axis, L, r0, r1, hint, width=0.0065, s=1.0):
         a = _unit(axis)
         inset = width / 2 + 0.0022
-        hose_clamp(name + "_a", _add(p0, _mul(a, inset)), a, r0, hint, width)
-        hose_clamp(name + "_b", _add(p0, _mul(a, L - inset)), a, r1, hint, width)
+        hose_clamp(name + "_a", _add(p0, _mul(a, inset)), a, r0, hint, width, s)
+        hose_clamp(name + "_b", _add(p0, _mul(a, L - inset)), a, r1, hint, width, s)
 
     def hexfit(name, p, axis, material, hr=0.0058, hh=0.005, br=0.0030, bl=0.010):
         """Hex-bodied barb / union fitting standing on p along axis."""
@@ -217,6 +224,50 @@ def build(k):
         barb = k.lathe(uid("barb"), [(0, 0), (br, 0), (br, bl * 0.45), (br * 1.22, bl * 0.5), (br, bl * 0.72),
                                      (br * 1.22, bl * 0.78), (br * 0.9, bl), (0, bl)], _add(p, _mul(a, hh - 0.0003)), a, material, 20)
         return k.join(name, [base, barb])
+
+    def banjo(name, base, n, out, material, lr=0.0032):
+        """Banjo fitting on a flat boss at `base` (boss normal n): eye + hex banjo bolt + neck + crimp ferrule
+        pointing along `out`. Returns the point where the line leaves the ferrule."""
+        n, out = _unit(n), _unit(out)
+        eye = k.lathe(uid("eye"), [(0, 0), (0.0056, 0), (0.0062, 0.0006), (0.0062, 0.0064), (0.0056, 0.007), (0, 0.007)], base, n, material, 28)
+        hexb = k.lathe(uid("bhex"), [(0, 0.0068), (0.0049, 0.0068), (0.0049, 0.0100), (0.0040, 0.0108), (0, 0.0108)], base, n, steel, 6)
+        c = _add(base, _mul(n, 0.0035))
+        neck = k.cyl(uid("neck"), c, _add(c, _mul(out, 0.0135)), 0.0027, material, seg=16)
+        fr = lr + 0.0013
+        fer = k.lathe(uid("fer"), [(0, 0), (fr - 0.0005, 0), (fr, 0.0006), (fr, 0.0030), (fr - 0.0004, 0.0034), (fr - 0.0004, 0.0042),
+                                   (fr, 0.0046), (fr, 0.0078), (fr - 0.0005, 0.0084), (0, 0.0084)], _add(c, _mul(out, 0.0118)), out, steel, 20)
+        k.join(name, [eye, hexb, neck, fer])
+        return _add(c, _mul(out, 0.0190))
+
+    def standoff(lst, top, n, h, r=0.0046):
+        """Hex stand-off welded to a weldment (appended to lst): flat top at `top`, body h back along -n."""
+        n = _unit(n)
+        lst.append(k.lathe(uid("stand"), [(0, -h), (r, -h), (r, -0.0006), (r - 0.0006, 0), (0, 0)], top, n, steel, 6))
+        lst.append(k.lathe(uid("standweld"), [(0, -h), (r + 0.0012, -h), (r + 0.0012, -h + 0.0052), (r - 0.0004, -h + 0.0066), (0, -h + 0.0066)],
+                           top, n, beadm, 16))
+
+    def p_clip(name, L, a, n, sd, lr):
+        """P-clip on a line (centre L, running along axis-aligned unit a): loop round the line, flat tab on the
+        `sd` side whose underside (normal n) sits on a stand-off top, one M4 screw. Returns the stand-off top."""
+        loop = k.lathe(uid("loop"), [(lr - 0.0003, -0.0045), (lr + 0.0016, -0.0045), (lr + 0.0016, 0.0045), (lr - 0.0003, 0.0045)], L, a, steel, 24)
+        ro = lr + 0.0016
+        s0, s1 = lr * 0.55, ro + 0.0100
+        cen = _add(L, _add(_mul(sd, (s0 + s1) / 2), _mul(n, -ro + 0.001)))
+        size = tuple(abs(a[i]) * 0.009 + abs(sd[i]) * (s1 - s0) + abs(n[i]) * 0.002 for i in range(3))
+        tab = k.box(uid("tab"), cen, size, steel, r=0.0004)
+        k.join(name, [loop, tab])
+        seat = _add(L, _add(_mul(sd, ro + 0.0050), _mul(n, -ro + 0.002)))
+        k.fasten(name, seat, _mul(n, -1), 0.004, 0.002, nut=False)
+        return _add(seat, _mul(n, -0.002))
+
+    def ear_clamp(name, c, axis, r):
+        """Single-ear (Oetiker) clamp crimped on a small hose."""
+        a = _unit(axis)
+        u = _perp(a, (0.2, 1, 0.3))
+        band = k.lathe(uid("eband"), [(r - 0.0003, -0.0025), (r + 0.0008, -0.0025), (r + 0.0008, 0.0025), (r - 0.0003, 0.0025)], c, a, steel, 24)
+        e0 = _add(c, _mul(u, r + 0.0003))
+        ear = k.cyl(uid("ear"), _add(e0, _mul(a, -0.0022)), _add(e0, _mul(a, 0.0022)), 0.0019, steel, seg=10)
+        return k.join(name, [band, ear])
 
     # pipe support: steel bracket with a split collar round the pipe, bolted to a flat head face
     def bracket_z(name, xb, yp, zp, r, z0):
@@ -246,17 +297,17 @@ def build(k):
         k.fasten(name + "_foot", (xb, yb, z0 + s * 0.004), (0, 0, -s), 0.006, 0.004, nut=False)
         k.fasten(name + "_pinch", (xb, yk, zp + s * 0.007), (0, 0, -s), 0.005, 0.014, nut=True)
 
-    def bracket_x(name, zb, xp, yp, r, y_top_extra=0.0):
+    def bracket_x(name, zb, xp, yp, r, w=0.024):
         """Pipe along z at (xp, yp); upright bolted on the head side face x = -0.160 (above the exhaust flange)."""
         ro = r + 0.003
         x0 = HEAD_SIDE_X
         ytop = yp - math.sqrt(max(1e-9, ro * ro - (x0 - 0.002 - xp) ** 2)) + 0.002
-        up = k.box(uid("up"), (x0 - 0.002, (0.588 + ytop) / 2, zb), (0.004, ytop - 0.588, 0.024), steel, r=0.0006)
+        up = k.box(uid("up"), (x0 - 0.002, (0.588 + ytop) / 2, zb), (0.004, ytop - 0.588, w), steel, r=0.0006)
         yb = 0.603
         pcs = [up]
         if ytop - 0.62 > 0.02:
             for sz in (-1, 1):
-                pcs.append(k.box(uid("web"), (x0 - 0.0055, (0.614 + ytop) / 2, zb + sz * 0.0105), (0.0045, ytop - 0.614, 0.0024),
+                pcs.append(k.box(uid("web"), (x0 - 0.0055, (0.614 + ytop) / 2, zb + sz * (w / 2 - 0.0015)), (0.0045, ytop - 0.614, 0.0024),
                                  steel, r=0.0005))
         col = k.lathe(uid("collar"), [(r - 0.0004, -0.006), (ro, -0.006), (ro, 0.006), (r - 0.0004, 0.006)],
                       (xp, yp, zb), (0, 0, 1), steel, 48)
@@ -284,19 +335,23 @@ def build(k):
         return pr
 
     M.append(k.lathe(uid("plenum"), [(0, PL_Z0), (PL_R, PL_Z0), (PL_R, PL_Z1), (0, PL_Z1)], ax, zax, ti, 96))
-    M.append(k.lathe(uid("dome"), dome_profile(PL_Z1, 1), ax, zax, tblue, 96))
-    M.append(k.lathe(uid("dome"), dome_profile(PL_Z0, -1), ax, zax, tblue, 96))
-    # heat-tint bands near both ends (blue at the dome seam fading to violet and straw)
-    for zc, sgn in ((PL_Z1, -1), (PL_Z0, 1)):
-        a = 0.0
-        for wdt, m, pr in ((0.030, tblue, 0.0005), (0.018, tint, 0.0004), (0.014, straw, 0.0003)):
-            z0 = zc + sgn * a
-            z1 = zc + sgn * (a + wdt)
-            M.append(k.lathe(uid("tintband"), [(PL_R - 0.001, min(z0, z1)), (PL_R + pr, min(z0, z1)),
-                                               (PL_R + pr, max(z0, z1)), (PL_R - 0.001, max(z0, z1))], ax, zax, m, 96))
-            a += wdt
-        M += weld((PL_X, PL_Y, zc), zax, PL_R, hot=False, seg=96)        # dome seam
-    M += weld((PL_X, PL_Y, 0.005), zax, PL_R, hot=True, seg=96)            # mid seam (two tube lengths)
+    # welded end caps (spun titanium domes) with a proud seam bead and a short graded temper zone
+    M.append(k.lathe(uid("dome"), dome_profile(PL_Z1, 1), ax, zax, ti, 96))
+    M.append(k.lathe(uid("dome"), dome_profile(PL_Z0, -1), ax, zax, ti, 96))
+
+    def dome_shell(z_base, sgn, fmax, h, m, n=8):
+        outer = [((PL_R + h) * math.cos(fmax * i / n), z_base + sgn * (DOME + h) * math.sin(fmax * i / n)) for i in range(n + 1)]
+        inner = [((PL_R - 0.001) * math.cos(fmax * i / n), z_base + sgn * (DOME - 0.001) * math.sin(fmax * i / n)) for i in range(n, -1, -1)]
+        return k.lathe(uid("dometint"), outer + inner, ax, zax, m, 96)
+
+    for zc, sgn in ((PL_Z1, -1), (PL_Z0, 1)):               # sgn = direction from the seam into the tube
+        for (m, pr), wdt in zip(RAMP, (0.0200, 0.0160, 0.0124, 0.0092, 0.0062)):
+            z0, z1 = sorted((zc, zc + sgn * wdt))
+            M.append(k.lathe(uid("tintzone"), [(PL_R - 0.001, z0), (PL_R + pr, z0), (PL_R + pr, z1), (PL_R - 0.001, z1)], ax, zax, m, 96))
+        for (m, pr), fm in zip(RAMP, (38, 31, 24, 18, 12)):
+            M.append(dome_shell(zc, -sgn, math.radians(fm), pr, m))
+        M += weld((PL_X, PL_Y, zc), zax, PL_R, hot=False, seg=96, sc=1.6)[:1]     # dome seam bead
+    M += weld((PL_X, PL_Y, 0.005), zax, PL_R, hot=True, seg=96, sc=1.8)        # mid seam (two tube lengths)
     for zs in (0.165, -0.085):                              # rolled stiffening swages
         M.append(k.lathe(uid("swage"), [(PL_R - 0.001, -0.004), (PL_R + 0.0004, -0.003), (PL_R + 0.0016, 0), (PL_R + 0.0004, 0.003),
                                         (PL_R - 0.001, 0.004)], (PL_X, PL_Y, zs), zax, ti, 96))
@@ -341,7 +396,7 @@ def build(k):
     M.append(k.lathe(uid("bovneck"), [(0, 0.030), (0.0165, 0.030), (0.0165, 0.0475), (0.021, 0.0475), (0.021, 0.051), (0, 0.051)],
                      (PL_X, PL_Y, BOV_Z), (1, 0, 0), ti, 48))
     M.append(saddle_bead((PL_X + 0.02, PL_Y, BOV_Z), (1, 0, 0), 0.0165, ax, zax, PL_R, far=True, rb=0.0015))
-    MAP_Z = 0.105
+    MAP_Z = 0.092
     M.append(k.box(uid("mappad"), (0.302, 0.671, MAP_Z), (0.038, 0.006, 0.022), ti, r=0.001))
     VAC_Z = BOV_Z
     M.append(k.cyl(uid("vacbung"), (PL_X, 0.666, VAC_Z), (PL_X, 0.676, VAC_Z), 0.0072, ti, seg=24))
@@ -354,14 +409,39 @@ def build(k):
     M.append(k.cyl(uid("refbung"), (PL_X, 0.666, REF_Z), (PL_X, 0.676, REF_Z), 0.0072, ti, seg=24))
     M += weld((PL_X, 0.6705, REF_Z), (0, 1, 0), 0.0072, hot=False, seg=24)
 
-    # --- front inlet pipe (from the front cross coupler, welded into the plenum's inboard side)
+    # plugged spare ports on the outer-top of the plenum (gauge / water-meth), each a welded bung
+    PORTS = (("plenum_gauge_port_plug", 42.0, 0.205), ("plenum_spare_port_plug", 42.0, -0.176))
+    for _, ang, pz in PORTS:
+        dr = (math.cos(math.radians(ang)), math.sin(math.radians(ang)), 0)
+        pb = (PL_X, PL_Y, pz)
+        M.append(k.cyl(uid("portbung"), _add(pb, _mul(dr, PL_R - 0.003)), _add(pb, _mul(dr, PL_R + 0.0065)), 0.0082, ti, seg=28))
+        M += weld(_add(pb, _mul(dr, PL_R + 0.0008)), dr, 0.0082, hot=True, seg=28)
+
+    # --- front inlet: throttle flange -> pipe -> reinforced neck welded into the plenum's inboard side
     FC0, FC1 = -0.020, 0.025                       # front coupler span in x
-    fp = [(FC1 - 0.0006, FRONT_Y, FRONT_Z), (0.150, FRONT_Y, FRONT_Z, 0.045), (0.228, 0.640, 0.291, 0.045), (0.272, 0.636, 0.286)]
+    TB0, TB1 = 0.052, 0.086                        # throttle body between two bolted flanges
+    TB_BC, TB_FT = 0.0315, 0.005                   # bolt offset from the bore axis (ears up/down), flange thickness
+
+    def ear_flange(x0, x1, material):
+        xm, t = (x0 + x1) / 2, x1 - x0
+        d = k.lathe(uid("fl"), [(0, x0), (0.0285, x0), (0.0285, x1), (0, x1)], (0, FRONT_Y, FRONT_Z), (1, 0, 0), material, 56)
+        k.boolean(d, k.box(uid("fl"), (xm, FRONT_Y, FRONT_Z), (t, 2 * TB_BC, 0.0136), material), "UNION")
+        for sy in (-1, 1):
+            k.boolean(d, k.cyl(uid("fl"), (x0, FRONT_Y + sy * TB_BC, FRONT_Z), (x1, FRONT_Y + sy * TB_BC, FRONT_Z), 0.0068, material, seg=28), "UNION")
+        return [k.bevel(d, 0.0006, 2)]
+
+    fp = [(TB1 + 0.0002, FRONT_Y, FRONT_Z), (0.150, FRONT_Y, FRONT_Z, 0.045), (0.228, 0.640, 0.291, 0.045), (0.272, 0.636, 0.286)]
     M += pipe(fp, R_FRONT, cut=math.radians(12))
-    M += end_tint((FC1, FRONT_Y, FRONT_Z), (1, 0, 0), R_FRONT)
-    M.append(saddle_bead((0.215, 0.6412, 0.2925), (0.044, -0.004, -0.005), R_FRONT, ax, zax, PL_R, rb=0.0016))
+    M += ear_flange(TB1, TB1 + TB_FT, flm)
+    M += weld((TB1 + TB_FT + 0.0006, FRONT_Y, FRONT_Z), (1, 0, 0), R_FRONT, hot=True, seg=40)
+    nd = _unit((0.044, -0.004, -0.005))
+    n0 = (0.2335, 0.6395, 0.2904)
+    M.append(k.lathe(uid("neck"), [(0, 0), (R_FRONT + 0.0006, 0), (R_FRONT + 0.0030, 0.0030), (R_FRONT + 0.0030, 0.040), (0, 0.040)],
+                     n0, nd, ti, 48))
+    M += weld(_add(n0, _mul(nd, 0.0006)), nd, R_FRONT + 0.0004, hot=True, seg=40)
+    M.append(saddle_bead((0.215, 0.6412, 0.2925), (0.044, -0.004, -0.005), R_FRONT + 0.0030, ax, zax, PL_R, rb=0.0018))
     # intake-air-temperature sensor bung on the front pipe
-    IAT_X = 0.060
+    IAT_X = 0.130
     M.append(k.cyl(uid("iatbung"), (IAT_X, FRONT_Y + R_FRONT - 0.003, FRONT_Z), (IAT_X, FRONT_Y + R_FRONT + 0.005, FRONT_Z), 0.007, ti, seg=24))
     M += weld((IAT_X, FRONT_Y + R_FRONT + 0.0006, FRONT_Z), (0, 1, 0), 0.007, hot=False, seg=24)
 
@@ -371,12 +451,73 @@ def build(k):
     M += pipe(rp, R_TRUNK, cut=math.radians(18))
     M += end_tint((RC1, REAR_Y, REAR_Z), (1, 0, 0), R_TRUNK)
     M += weld((PL_X, PL_Y, PL_Z0 - DOME * math.sqrt(1 - (R_TRUNK / PL_R) ** 2) - 0.0003), zax, R_TRUNK + 0.0003, hot=False, seg=48)
+    # hex stand-offs for the boost-reference line's P-clips (line runs 23 mm above the rear cross pipe)
+    BL_R, BL_Y = 0.0032, 0.672
+    BL_RO = BL_R + 0.0016
+
+    def bl_post(lst, x):
+        standoff(lst, (x, BL_Y - BL_RO, REAR_Z + BL_RO + 0.005), (0, 1, 0), 0.0252)
+
+    BL_CLIPS_M, BL_CLIPS_C = (0.075, 0.165, 0.245), (-0.058,)
+    for x in BL_CLIPS_M:
+        bl_post(M, x)
 
     k.join("intake_manifold", M)
 
     # flange bolts into the head (between the ports)
     for i, bz in enumerate(bolt_z):
         k.fasten(f"intake_flange_{i + 1}", (HEAD_X + FL_T, PORT_Y, bz), (-1, 0, 0), 0.008, FL_T, nut=False)
+
+    # plenum supports: split strap round the plenum welded to a channel arm bolted on the head's top ledge
+    # (x 0.145 .. 0.160, beside the valve-cover flange), between the runners
+    def plenum_support(name, zs):
+        t = 0.0018
+        band = k.lathe(uid("strap"), [(PL_R - 0.0004, -0.007), (PL_R + t, -0.007), (PL_R + t, 0.007), (PL_R - 0.0004, 0.007)],
+                       (PL_X, PL_Y, zs), zax, steel, 72)
+        yk = PL_Y + PL_R + t + 0.0052
+        blk = k.box(uid("blk"), (PL_X, yk, zs), (0.016, 0.0125, 0.014), steel, r=0.0006)
+        k.boolean(blk, k.box(uid("cut"), (PL_X, yk + 0.003, zs), (0.0018, 0.0125, 0.02), steel))
+        arm = k.box(uid("arm"), ((0.1475 + 0.2573) / 2, 0.6225, zs), (0.2573 - 0.1475, 0.005, 0.018), steel, r=0.0006)
+        k.boolean(arm, k.cyl(uid("cut"), (0.228, 0.61, zs), (0.228, 0.63, zs), 0.0045, steel, seg=24))
+        pcs = [band, blk, arm]
+        for sz in (-1, 1):
+            pcs.append(k.box(uid("web"), ((0.168 + 0.2573) / 2, 0.6285, zs + sz * 0.0078), (0.2573 - 0.168, 0.008, 0.0024), steel, r=0.0005))
+        k.join(name, pcs)
+        k.fasten(name + "_foot", (0.1530, 0.625, zs), (0, -1, 0), 0.005, 0.005, nut=False)
+        k.fasten(name + "_pinch", (PL_X - 0.008, yk, zs), (1, 0, 0), 0.005, 0.016, nut=True)
+
+    plenum_support("plenum_support_front", 0.150)
+    plenum_support("plenum_support_rear", -0.120)
+
+    # throttle body between the two bolted flanges on the front inlet
+    tin = [k.cyl(uid("tin"), (FC1 - 0.0006, FRONT_Y, FRONT_Z), (TB0 - 0.004, FRONT_Y, FRONT_Z), R_FRONT, ti, seg=48)]
+    tin += ear_flange(TB0 - TB_FT, TB0, flm)
+    tin += weld((TB0 - TB_FT - 0.0006, FRONT_Y, FRONT_Z), (1, 0, 0), R_FRONT, hot=True, seg=40)
+    tin += end_tint((FC1, FRONT_Y, FRONT_Z), (1, 0, 0), R_FRONT, n=4)
+    k.join("throttle_inlet_pipe", tin)
+    TBX = (TB0 + TB1) / 2
+    tb = [k.lathe(uid("tb"), [(0, TB0), (0.0285, TB0), (0.0285, TB0 + 0.004), (0.0262, TB0 + 0.006), (0.0262, TB1 - 0.006),
+                              (0.0285, TB1 - 0.004), (0.0285, TB1), (0, TB1)], (0, FRONT_Y, FRONT_Z), (1, 0, 0), cast, 64)]
+    tb.append(k.box(uid("tb"), (TBX, FRONT_Y, FRONT_Z), (TB1 - TB0, 2 * TB_BC, 0.009), cast))
+    for sy in (-1, 1):                                    # cast bolt tunnels
+        tb.append(k.cyl(uid("tb"), (TB0, FRONT_Y + sy * TB_BC, FRONT_Z), (TB1, FRONT_Y + sy * TB_BC, FRONT_Z), 0.0066, cast, seg=28))
+    tb.append(k.box(uid("tb"), (TBX, FRONT_Y, 0.2965), (0.032, 0.036, 0.017), cast, r=0.0008))       # actuator pad, face z = 0.288
+    tb.append(k.cyl(uid("tb"), (TBX, FRONT_Y, 0.336), (TBX, FRONT_Y, 0.3492), 0.0085, cast, seg=28))   # spindle boss (front)
+    tb.append(k.lathe(uid("tb"), [(0.0262, -0.0015), (0.0274, -0.0008), (0.0274, 0.0008), (0.0262, 0.0015)], (TBX, FRONT_Y, FRONT_Z),
+                      (1, 0, 0), cast, 64))                                                         # parting line
+    k.join("throttle_body", tb)
+    ta = [k.box(uid("ta"), (TBX, FRONT_Y, 0.281), (0.032, 0.036, 0.014), plastic, r=0.0008),
+          k.box(uid("ta"), (TBX, FRONT_Y + 0.0225, 0.2805), (0.015, 0.012, 0.011), plastic, r=0.0008)]
+    k.join("throttle_actuator", ta)
+    for j, (dx, dy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+        k.fasten(f"throttle_actuator_{j + 1}", (TBX + dx * 0.0105, FRONT_Y + dy * 0.0125, 0.274), (0, 0, 1), 0.004, 0.014, nut=False)
+    for j, sy in enumerate((1, -1)):
+        k.fasten(f"throttle_flange_{j + 1}", (TB0 - TB_FT, FRONT_Y + sy * TB_BC, FRONT_Z), (1, 0, 0), 0.005, TB1 - TB0 + 2 * TB_FT, nut=True)
+
+    # plugs in the spare ports
+    for nm, ang, pz in PORTS:
+        dr = (math.cos(math.radians(ang)), math.sin(math.radians(ang)), 0)
+        k.lathe(nm, [(0, 0), (0.0066, 0), (0.0066, 0.0034), (0.0054, 0.0044), (0, 0.0044)], _add((PL_X, PL_Y, pz), _mul(dr, PL_R + 0.0065)), dr, gold, 6)
 
     # plenum band clamps near both ends
     hose_clamp("plenum_band_clamp_front", (PL_X, PL_Y, 0.2475), zax, PL_R, (0.75, 1, 0), width=0.009, s=1.35)
@@ -407,6 +548,8 @@ def build(k):
     k.tube("vacuum_hose_bov", [(PL_X, 0.690, VAC_Z), (PL_X + 0.004, 0.705, VAC_Z + 0.004), (PL_X + 0.03, 0.716, VAC_Z + 0.012),
                                (bx + 0.012, 0.708, VAC_Z + 0.008), (bx + 0.0192, 0.690, VAC_Z + 0.001), (bx + 0.0192, ny - 0.001, VAC_Z)],
            0.0036, rubber, seg=16)
+    ear_clamp("vacuum_hose_clamp_plenum", (PL_X, 0.6935, VAC_Z), (0, 1, 0), 0.0036)
+    ear_clamp("vacuum_hose_clamp_bov", (bx + 0.0192, ny - 0.0065, VAC_Z + 0.0002), (0, 1, 0), 0.0036)
 
     # MAP sensor on its pad
     sb = k.box(uid("map"), (0.295, 0.681, MAP_Z), (0.020, 0.014, 0.017), plastic, r=0.0012)
@@ -420,13 +563,16 @@ def build(k):
     ih = k.lathe(uid("iat"), [(0, 0), (0.0062, 0), (0.0062, 0.005), (0.005, 0.006), (0, 0.006)], (IAT_X, iy, FRONT_Z), (0, 1, 0), gold, 6)
     ic = k.box(uid("iat"), (IAT_X, iy + 0.011, FRONT_Z - 0.002), (0.010, 0.011, 0.015), plastic, r=0.001)
     k.join("intake_temp_sensor", [ih, ic])
-    # sensor loom: MAP connector -> along the plenum's inboard top -> along the front pipe -> IAT connector
-    hd, _ = _route([(0.295, 0.682, MAP_Z + 0.0195), (0.295, 0.682, 0.140), (0.2745, 0.6665, 0.165), (0.2745, 0.6665, 0.262),
-                    (0.215, 0.6715, 0.2925), (0.150, 0.6765, 0.3045), (0.078, 0.6765, 0.3045), (IAT_X, 0.684, 0.3045),
+    # sensor loom: MAP connector -> along the plenum's inboard top (over the support strap) -> along the front pipe -> IAT
+    HA, HR = math.radians(127), PL_R + 0.0052
+    hx, hy = PL_X + HR * math.cos(HA), PL_Y + HR * math.sin(HA)
+    hd, _ = _route([(0.295, 0.682, MAP_Z + 0.0195), (0.295, 0.682, MAP_Z + 0.026), (hx, hy, MAP_Z + 0.043), (hx, hy, 0.262),
+                    (0.215, 0.6685, 0.2945), (0.156, 0.6745, 0.3085), (IAT_X + 0.004, 0.686, 0.3085),
                     (IAT_X, iy + 0.011, FRONT_Z - 0.009)], 0.012)
     k.tube("sensor_harness", hd, 0.0030, rubber, seg=16, smooth_path=False)
     for j, hz in enumerate((0.185, 0.235)):                 # loom tie-downs on the plenum
-        k.box(f"harness_clip_{j + 1}", (0.2745, 0.6665, hz), (0.0085, 0.0085, 0.005), plastic, r=0.0008)
+        k.box(f"harness_clip_{j + 1}", (hx + 0.0008, hy - 0.001, hz), (0.0095, 0.0095, 0.005), plastic, r=0.0008)
+    k.box("harness_clip_3", (0.185, 0.6695, 0.3015), (0.006, 0.0095, 0.0095), plastic, r=0.0008)      # on the front inlet pipe
     # front dome centre plug
     k.lathe("plenum_front_plug", [(0, 0), (0.0085, 0), (0.0085, 0.0034), (0.007, 0.0045), (0, 0.0045)], (PL_X, PL_Y, 0.3425), (0, 0, 1), gold, 6)
     # plenum drain plug (bottom)
@@ -435,16 +581,16 @@ def build(k):
     # ================================================================== 3. E1 charge pipe (front)
     L1 = 0.024
     coupler("coupler_t1_outlet", E1, (1, 0, 0), L1, R_E1 + 0.004, R_FRONT + 0.004)
-    clamp_pair("hose_clamp_t1_outlet", E1, (1, 0, 0), L1, R_E1 + 0.004, R_FRONT + 0.004, (0, 0.2, 1))
+    clamp_pair("hose_clamp_t1_outlet", E1, (1, 0, 0), L1, R_E1 + 0.004, R_FRONT + 0.004, (0, 0.2, 1), s=1.3)
     p1 = [(E1[0] + L1 - 0.0006, E1[1], E1[2]), (-0.1836, E1[1], E1[2], 0.0245), (-0.1836, FRONT_Y, FRONT_Z, 0.032),
           (FC0 + 0.0006, FRONT_Y, FRONT_Z)]
     P1 = pipe(p1, R_FRONT, cut=math.radians(22.5))
     P1 += end_tint((FC0, FRONT_Y, FRONT_Z), (-1, 0, 0), R_FRONT)
     k.join("charge_pipe_t1", P1)
     coupler("coupler_front_cross", (FC0, FRONT_Y, FRONT_Z), (1, 0, 0), FC1 - FC0, R_FRONT + 0.0036, R_FRONT + 0.0036, hump=True)
-    clamp_pair("hose_clamp_front_cross", (FC0, FRONT_Y, FRONT_Z), (1, 0, 0), FC1 - FC0, R_FRONT + 0.0036, R_FRONT + 0.0036, (0, 1, -0.5))
+    clamp_pair("hose_clamp_front_cross", (FC0, FRONT_Y, FRONT_Z), (1, 0, 0), FC1 - FC0, R_FRONT + 0.0036, R_FRONT + 0.0036, (0, 1, -0.5), s=1.3)
     bracket_z("pipe_bracket_front_left", -0.092, FRONT_Y, FRONT_Z, R_FRONT, HEAD_FRONT_Z)
-    bracket_z("pipe_bracket_front_right", 0.105, FRONT_Y, FRONT_Z, R_FRONT, HEAD_FRONT_Z)
+    bracket_z("pipe_bracket_front_right", 0.112, FRONT_Y, FRONT_Z, R_FRONT, HEAD_FRONT_Z)
 
     # ================================================================== 4. collector weldment (E2 + E3 + E4 -> rear cross)
     L2, L3, L4 = 0.026, 0.034, 0.018
@@ -469,10 +615,12 @@ def build(k):
     C = pipe(cp, r_col, cut=math.radians(22.5))
     C += end_tint((RC0, REAR_Y, REAR_Z), (-1, 0, 0), R_TRUNK)
     # E3 branch: out of the coupler, back and up between T3's compressor and turbine, into the trunk from below
-    e3 = [(E3[0] + L3 - 0.0006, E3[1], E3[2]), (-0.196, E3[1], E3[2], 0.017), (-0.178, 0.595, -0.2155, 0.017),
-          (-0.178, 0.665, -0.2155, 0.02), (TRUNK_X, 0.695, -0.2155, 0.02), (TRUNK_X, 0.712, -0.2155)]
+    # (rises at once: >= 5 mm over the bank-A flange plate / stud 10 and off the head side face)
+    E3_RZ = -0.203          # riser sits between T3 compressor back and its oil feed line
+    e3 = [(E3[0] + L3 - 0.0006, E3[1], E3[2]), (-0.2015, E3[1], E3[2], 0.016), (-0.186, 0.626, E3_RZ, 0.018),
+          (-0.183, 0.672, E3_RZ, 0.02), (TRUNK_X, 0.698, E3_RZ, 0.02), (TRUNK_X, 0.712, E3_RZ)]
     C += pipe(e3, R_E3P, cut=math.radians(26))
-    C.append(saddle_bead((TRUNK_X, 0.690, -0.2155), (0, 1, 0), R_E3P, (TRUNK_X, TRUNK_Y, 0), zax, R_TRUNK, rb=0.0015))
+    C.append(saddle_bead((TRUNK_X, 0.690, E3_RZ), (0, 1, 0), R_E3P, (TRUNK_X, TRUNK_Y, 0), zax, R_TRUNK, rb=0.0015))
     # E4 branch: short spigot, ball elbow, straight down into the low run
     e4c = (-0.160, E4[1], E4[2])
     C.append(k.cyl(uid("e4"), (E4[0] + L4 - 0.0006, E4[1], E4[2]), e4c, R_E4P, ti, seg=32))
@@ -484,23 +632,26 @@ def build(k):
     BREF_X = -0.118
     C.append(k.cyl(uid("bung"), (BREF_X, REAR_Y + R_TRUNK - 0.003, REAR_Z), (BREF_X, REAR_Y + R_TRUNK + 0.005, REAR_Z), 0.0072, ti, seg=24))
     C += weld((BREF_X, REAR_Y + R_TRUNK + 0.0006, REAR_Z), (0, 1, 0), 0.0072, hot=False, seg=24)
+    for x in BL_CLIPS_C:
+        bl_post(C, x)
     k.join("charge_collector", C)
 
     coupler("coupler_rear_cross", (RC0, REAR_Y, REAR_Z), (1, 0, 0), RC1 - RC0, R_TRUNK + 0.0036, R_TRUNK + 0.0036, hump=True)
-    clamp_pair("hose_clamp_rear_cross", (RC0, REAR_Y, REAR_Z), (1, 0, 0), RC1 - RC0, R_TRUNK + 0.0036, R_TRUNK + 0.0036, (0, 0.35, -1))
-    bracket_z("pipe_bracket_rear_left", -0.070, REAR_Y, REAR_Z, R_TRUNK, HEAD_REAR_Z)
+    clamp_pair("hose_clamp_rear_cross", (RC0, REAR_Y, REAR_Z), (1, 0, 0), RC1 - RC0, R_TRUNK + 0.0036, R_TRUNK + 0.0036, (0, 0.35, -1), s=1.3)
+    bracket_z("pipe_bracket_rear_left", -0.028, REAR_Y, REAR_Z, R_TRUNK, HEAD_REAR_Z)
     bracket_z("pipe_bracket_rear_right", 0.125, REAR_Y, REAR_Z, R_TRUNK, HEAD_REAR_Z)
     bracket_x("pipe_bracket_trunk_left", -0.250, TRUNK_X, TRUNK_Y, R_TRUNK)
-    bracket_x("pipe_bracket_low_run_left", -0.040, LOW_X, LOW_Y, R_LOW)
+    bracket_x("pipe_bracket_low_run_left", -0.0415, LOW_X, LOW_Y, R_LOW, w=0.018)   # between T2 drain / feed banjos
 
-    # boost reference line: rear cross bung -> plenum rear bung, running above the rear cross pipe
+    # boost reference line: banjo on the rear-cross bung -> P-clipped along the rear cross -> banjo on the plenum bung
     by = REAR_Y + R_TRUNK + 0.005
-    hexfit("boost_ref_fitting_collector", (BREF_X, by, REAR_Z), (0, 1, 0), blue)
-    hexfit("boost_ref_fitting_plenum", (PL_X, 0.676, REF_Z), (0, 1, 0), blue)
-    ly = 0.676
-    k.tube("boost_ref_line", [(BREF_X, by + 0.014, REAR_Z), (BREF_X + 0.004, ly + 0.012, REAR_Z + 0.002), (BREF_X + 0.03, ly + 0.018, REAR_Z + 0.006),
-                              (0.02, ly + 0.014, REAR_Z + 0.008), (0.20, ly + 0.014, REAR_Z + 0.010), (0.275, ly + 0.02, -0.268),
-                              (PL_X, 0.708, -0.225), (PL_X, 0.700, REF_Z - 0.004), (PL_X, 0.690, REF_Z)], 0.0032, braid, seg=16)
+    b0 = banjo("boost_ref_banjo_collector", (BREF_X, by, REAR_Z), (0, 1, 0), (1, 0, 0), blue, BL_R)
+    b1 = banjo("boost_ref_banjo_plenum", (PL_X, 0.676, REF_Z), (0, 1, 0), (0, 0, -1), blue, BL_R)
+    k.tube("boost_ref_line", [_add(b0, (-0.004, 0, 0)), _add(b0, (0.010, 0.0005, 0)), (-0.078, BL_Y - 0.001, REAR_Z), (-0.058, BL_Y, REAR_Z),
+                              (0.075, BL_Y, REAR_Z), (0.165, BL_Y, REAR_Z), (0.245, BL_Y, REAR_Z), (0.284, BL_Y + 0.003, -0.290),
+                              (PL_X, b1[1], -0.252), _add(b1, (0, 0, -0.012)), _add(b1, (0, 0, 0.004))], BL_R, braid, seg=16)
+    for j, x in enumerate(BL_CLIPS_C + BL_CLIPS_M):
+        p_clip(f"boost_ref_p_clip_{j + 1}", (x, BL_Y, REAR_Z), (1, 0, 0), (0, 1, 0), (0, 0, 1), BL_R)
 
     # ================================================================== 5. fuel rail and injector lines
     rail = k.lathe(uid("rail"), [(0, -0.222), (RAIL_R - 0.001, -0.222), (RAIL_R, -0.221), (RAIL_R, 0.221), (RAIL_R - 0.001, 0.222), (0, 0.222)],
@@ -513,7 +664,13 @@ def build(k):
     k.join("fuel_rail", RP)
     for i, zc in enumerate((CYL_Z[0], CYL_Z[3])):
         k.fasten(f"fuel_rail_lug_{i + 1}", (0.181, 0.650, zc), (0, -1, 0), 0.005, 0.009, nut=False)
-    k.lathe("fuel_rail_end_plug", [(0, 0), (0.0068, 0), (0.0068, 0.006), (0.0055, 0.007), (0, 0.007)], (RAIL_X, RAIL_Y, 0.222), zax, gold, 6)
+    # fuel feed: banjo on the rail's front end -> hard line -> flare union screwed into the head's top ledge
+    f0 = banjo("fuel_feed_banjo", (RAIL_X, RAIL_Y, 0.222), zax, (-1, 0, 0), gold, 0.0026)
+    FU = (0.1530, 0.620, f0[2])
+    k.lathe("fuel_feed_union", [(0, 0), (0.0062, 0), (0.0062, 0.0055), (0.0046, 0.0065), (0.0046, 0.0095), (0.0056, 0.010), (0.0056, 0.0145),
+                                (0.0042, 0.0155), (0, 0.0155)], FU, (0, 1, 0), gold, 6)
+    fd, _ = _route([_add(f0, (0.004, 0, 0)), (FU[0], f0[1], f0[2], 0.011), (FU[0], FU[1] + 0.012, FU[2])], 0.011)
+    k.tube("fuel_feed_line", fd, 0.0026, steel, seg=12, smooth_path=False)
     ps_h = k.lathe(uid("ps"), [(0, 0), (0.0072, 0), (0.0072, 0.007), (0.0058, 0.008), (0, 0.008)], (RAIL_X, RAIL_Y, -0.222), (0, 0, -1), steel, 6)
     ps_b = k.lathe(uid("ps"), [(0, 0.0075), (0.006, 0.0075), (0.006, 0.019), (0.0072, 0.0195), (0.0072, 0.029), (0.006, 0.030), (0, 0.030)],
                    (RAIL_X, RAIL_Y, -0.222), (0, 0, -1), plastic, 24)

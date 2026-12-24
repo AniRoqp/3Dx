@@ -11,9 +11,9 @@ import math
 
 # ----------------------------------------------------------------------------- datums
 Z0 = 0.315                    # timing cover front face
-BZ0, BZ1 = 0.328, 0.348       # belt plane
-RZ0, RZ1 = 0.326, 0.350       # pulley rims
-NRIB = 6
+BZ0, BZ1 = 0.328, 0.356       # belt plane (8-rib belt, 28 mm: widened forward from the 20 mm in PARTS.md)
+RZ0, RZ1 = 0.326, 0.358       # pulley rims
+NRIB = 8
 PITCH = (BZ1 - BZ0) / NRIB
 TB, HR = 0.0032, 0.0020       # belt body thickness, rib depth
 GROOVE = 0.0021               # pulley groove depth
@@ -37,6 +37,7 @@ BLOCK_X = 0.170               # block side faces at +-0.170
 
 ALT_PIVOT = (ALT[0] + 0.078 * math.cos(math.radians(255)), ALT[1] + 0.078 * math.sin(math.radians(255)))
 ALT_EAR = (ALT[0] + 0.0765 * math.cos(math.radians(105)), ALT[1] + 0.0765 * math.sin(math.radians(105)))
+ALT_TOP = (0.2145, 0.4005)    # rear-housing top ear, held by the upper stay on the block's accessory pad
 
 
 def build(k):
@@ -100,7 +101,7 @@ def build(k):
         return k.lathe(name, prof, (c[0], c[1], 0.0), (0, 0, 1), m, seg)
 
     def ribs(ro):
-        """Outer profile of a poly-V rim, z rising: lip, 6 grooves, lip."""
+        """Outer profile of a poly-V rim, z rising: lip, NRIB grooves, lip."""
         lip, rv = ro + 0.002, ro - GROOVE
         p = [(lip, RZ0 + 0.0005), (lip, BZ0 - 0.0006), (ro, BZ0 - 0.0002)]
         for i in range(NRIB):
@@ -141,32 +142,32 @@ def build(k):
     c = CRANK
     hub = zl("crank_damper_hub", [
         (0, Z0), (0.024, Z0), (0.024, 0.3305), (0.0525, 0.3305), (0.0525, 0.3285), (0.0575, 0.3285),
-        (0.0575, 0.3475), (0.0525, 0.3475), (0.0515, 0.3385), (0.035, 0.3385), (0.032, 0.3415),
-        (0.032, 0.3462), (0.0312, 0.347), (0, 0.347)], c, silver, 128)
+        (0.0575, 0.3555), (0.0530, 0.3555), (0.0515, 0.3385), (0.035, 0.3385), (0.032, 0.3415),
+        (0.032, 0.3542), (0.0312, 0.355), (0, 0.355)], c, silver, 128)
     cut(hub, [k.bevel(prism(f"_cw{i}", sector(c, 0.0365, 0.0485, 90 + 72 * i - 24, 90 + 72 * i + 24), 0.320, 0.345, silver),
                       0.003, 3) for i in range(5)])
     k.bevel(hub, 0.0007, 2, angle=40)
-    zl("crank_damper_rubber", [(0.0572, 0.3300), (0.0633, 0.3300), (0.0633, 0.3460), (0.0572, 0.3460)], c, rubber, 128)
+    zl("crank_damper_rubber", [(0.0572, 0.3300), (0.0633, 0.3300), (0.0633, 0.3540), (0.0572, 0.3540)], c, rubber, 128)
     ring = zl("crank_damper_ring", [(0.063, 0.3285), (0.066, RZ0), (0.084, RZ0)] + ribs(R_CRANK) +
-              [(0.084, RZ1), (0.0765, RZ1), (0.0755, 0.3488), (0.0700, 0.3488), (0.0690, RZ1), (0.066, RZ1), (0.063, 0.3475)],
+              [(0.084, RZ1), (0.0765, RZ1), (0.0755, RZ1 - 0.0012), (0.0700, RZ1 - 0.0012), (0.0690, RZ1), (0.066, RZ1), (0.063, RZ1 - 0.0025)],
               c, steel, 128)
     marks = [prism(f"_tm{i}", [pol(c, 0.0800 if i != 3 else 0.0772, 40 + 4 * (i - 3) - 0.4),
                                pol(c, 0.0860, 40 + 4 * (i - 3) - 0.4), pol(c, 0.0860, 40 + 4 * (i - 3) + 0.4),
-                               pol(c, 0.0800 if i != 3 else 0.0772, 40 + 4 * (i - 3) + 0.4)], 0.3492, 0.352, steel)
+                               pol(c, 0.0800 if i != 3 else 0.0772, 40 + 4 * (i - 3) + 0.4)], RZ1 - 0.0008, RZ1 + 0.002, steel)
              for i in range(7)]
-    marks += [k.cyl(f"_bal{i}", (*pol(c, 0.0728, a), 0.3455), (*pol(c, 0.0728, a), 0.352), 0.0024, steel, seg=20)
+    marks += [k.cyl(f"_bal{i}", (*pol(c, 0.0728, a), RZ1 - 0.0045), (*pol(c, 0.0728, a), RZ1 + 0.002), 0.0024, steel, seg=20)
               for i, a in enumerate((205, 216, 227, 300))]
     cut(ring, marks)
-    F("crank_center", (c[0], c[1], 0.347), 0.016, 0.012, nut=False)
+    F("crank_center", (c[0], c[1], 0.355), 0.016, 0.012, nut=False)
     for i in range(6):
         p = pol(c, 0.0245, 30 + 60 * i)
-        F(f"crank_damper_{i + 1}", (p[0], p[1], 0.347), 0.006, 0.010, nut=False)
+        F(f"crank_damper_{i + 1}", (p[0], p[1], 0.355), 0.006, 0.010, nut=False)
 
     # timing pointer on the cover, pointing at the degree marks
     tp = prism("timing_pointer", hull([(*pol(c, 0.103, 33), 0.008), (*pol(c, 0.118, 44), 0.006)]), Z0, 0.319, steel)
     finger = prism("_tp_f", [pol(c, 0.0965, 37.6), pol(c, 0.1005, 37.6), pol(c, 0.1005, 42.4), pol(c, 0.0965, 42.4)],
-                   Z0, 0.3375, steel)
-    tip = prism("_tp_t", [pol(c, 0.0872, 40), pol(c, 0.098, 38.1), pol(c, 0.098, 41.9)], 0.3343, 0.3372, steel)
+                   Z0, 0.3565, steel)
+    tip = prism("_tp_t", [pol(c, 0.0872, 40), pol(c, 0.098, 38.1), pol(c, 0.098, 41.9)], 0.3535, 0.3564, steel)
     union(tp, [finger, tip])
     k.bevel(tp, 0.0004, 1)
     p = pol(c, 0.103, 33)
@@ -184,28 +185,36 @@ def build(k):
     # ========================================================================= pump / cam pulley (+x, purple hub)
     c = PUMP
     zl("pump_pulley_hub", [(0, Z0), (0.017, Z0), (0.017, 0.3225), (0.0515, 0.3225), (0.052, 0.323), (0.052, 0.3255),
-                           (0.0515, 0.326), (0.024, 0.326), (0.024, 0.332), (0.0085, 0.332), (0.0085, 0.3405),
-                           (0.0075, 0.3415), (0, 0.3415)], c, purple)
+                           (0.0515, 0.326), (0.024, 0.326), (0.024, 0.332), (0.0085, 0.332), (0.0085, 0.3490),
+                           (0.0075, 0.3500), (0, 0.3500)], c, purple)
     pp = zl("pump_pulley", [(0.0085, 0.332), (0.055, 0.332), (0.055, RZ0), (0.061, RZ0)] + ribs(R_PUMP) +
-            [(0.061, RZ1), (0.0555, RZ1), (0.0545, 0.338), (0.027, 0.338), (0.0255, 0.3395), (0.0105, 0.3395),
-             (0.0085, 0.338)], c, silver)
+            [(0.061, RZ1), (0.0560, RZ1), (0.0545, 0.338), (0.027, 0.338), (0.0255, 0.3455), (0.0105, 0.3455),
+             (0.0085, 0.3440)], c, silver)
     cut(pp, [k.bevel(prism(f"_pw{i}", sector(c, 0.0305, 0.0505, 54 + 72 * i - 26, 54 + 72 * i + 26), 0.325, 0.345, silver),
                      0.003, 3) for i in range(5)])
     for i in range(5):
         p = pol(c, 0.0175, 90 + 72 * i)
-        F(f"pump_pulley_{i + 1}", (p[0], p[1], 0.3395), 0.006, 0.0075, nut=False, thread=0.006)
+        F(f"pump_pulley_{i + 1}", (p[0], p[1], 0.3455), 0.006, 0.0135, nut=False, thread=0.006)
 
     # ========================================================================= left pulley (-x, dished, centre bolt)
     c = LEFT
-    zl("left_pulley_hub", [(0, Z0), (0.015, Z0), (0.015, 0.333), (0.016, 0.334), (0.021, 0.334), (0.021, 0.340),
-                           (0, 0.340)], c, steel)
-    lp = zl("left_pulley", [(0, 0.340), (0.024, 0.340), (0.049, 0.3335), (0.049, RZ0), (0.055, RZ0)] + ribs(R_LEFT) +
-            [(0.055, RZ1), (0.0495, RZ1), (0.0485, 0.3400), (0.0260, 0.3460), (0, 0.3460)], c, steel)
-    cut(lp, [k.cyl(f"_lh{i}", (*pol(c, 0.0365, 60 * i), 0.32), (*pol(c, 0.0365, 60 * i), 0.36), 0.0078, steel, seg=32)
+    zl("left_pulley_hub", [(0, Z0), (0.012, Z0), (0.012, 0.3265), (0.015, 0.3275), (0.015, 0.341), (0.016, 0.342),
+                           (0.021, 0.342), (0.021, 0.348), (0, 0.348)], c, steel)
+    # bearing housing bolted to the cover behind the pulley (its two bolts show through the lightening holes)
+    lh_ears = [pol(c, 0.0355, 215), pol(c, 0.0355, 325)]
+    lhs = prism("left_pulley_housing", hull([(c[0], c[1], 0.017)] + [(x, y, 0.0068) for x, y in lh_ears]), Z0, 0.3205, silver)
+    union(lhs, [zl("_lh_snout", [(0, 0.318), (0.017, 0.318), (0.017, 0.3245), (0.016, 0.3255), (0, 0.3255)], c, silver)])
+    cut(lhs, [k.cyl("_lh_bore", (c[0], c[1], 0.31), (c[0], c[1], 0.33), 0.0117, silver, seg=64)])
+    k.bevel(lhs, 0.0007, 2, angle=40)
+    for i, (x, y) in enumerate(lh_ears):
+        F(f"left_pulley_housing_{i + 1}", (x, y, 0.3205), 0.006, 0.0055, nut=False)
+    lp = zl("left_pulley", [(0, 0.348), (0.024, 0.348), (0.049, 0.3335), (0.049, RZ0), (0.055, RZ0)] + ribs(R_LEFT) +
+            [(0.055, RZ1), (0.0500, RZ1), (0.0485, 0.3400), (0.0260, 0.3540), (0, 0.3540)], c, steel)
+    cut(lp, [k.cyl(f"_lh{i}", (*pol(c, 0.0365, 35 + 60 * i), 0.32), (*pol(c, 0.0365, 35 + 60 * i), 0.37), 0.0078, steel, seg=32)
              for i in range(6)])
     k.bevel(lp, 0.0005, 2, angle=50)
-    F("left_pulley_center", (c[0], c[1], 0.346), 0.012, 0.006, nut=False, thread=0.012)
-    k.cyl("left_pulley_dowel", (*pol(c, 0.0175, 200), 0.3385), (*pol(c, 0.0175, 200), 0.3475), 0.0022, dark, seg=16)
+    F("left_pulley_center", (c[0], c[1], 0.354), 0.012, 0.006, nut=False, thread=0.012)
+    k.cyl("left_pulley_dowel", (*pol(c, 0.0175, 200), 0.3465), (*pol(c, 0.0175, 200), 0.3555), 0.0022, dark, seg=16)
 
     # ========================================================================= water pump (back-side drive)
     c = WP
@@ -232,7 +241,7 @@ def build(k):
                                (0, 0.351)], c, purple, 48)
 
     # ========================================================================= spring tensioner
-    base = zl("tensioner_base", [(0, Z0), (0.0215, Z0), (0.0215, 0.3205), (0.020, 0.322), (0.020, 0.350), (0, 0.350)],
+    base = zl("tensioner_base", [(0, Z0), (0.0215, Z0), (0.0215, 0.3205), (0.020, 0.322), (0.020, 0.358), (0, 0.358)],
               TPIV, silver)
     t_ear = (-0.028, 0.3455)
     ear = prism("_tens_ear", hull([(TPIV[0], TPIV[1], 0.019), (t_ear[0], t_ear[1], 0.0085)]), Z0, 0.321, silver)
@@ -242,27 +251,27 @@ def build(k):
     sp = [(*pol(TPIV, 0.0265, a_s - 30), 0.3215), (*pol(TPIV, 0.0235, a_s - 12), 0.3222)]
     nsp = 88                                   # 6.29 turns
     for i in range(nsp + 1):
-        sp.append((*pol(TPIV, 0.0214, a_s + 360.0 * i / 14), 0.3225 + 0.0245 * i / nsp))
+        sp.append((*pol(TPIV, 0.0214, a_s + 360.0 * i / 14), 0.3225 + 0.0325 * i / nsp))
     a_e = a_s + 360.0 * nsp / 14
-    sp += [(*pol(TPIV, 0.0228, a_e + 9), 0.3478), (*pol(TPIV, 0.0245, a_e + 16), 0.3490), (*pol(TPIV, 0.0245, a_e + 18), 0.3508)]
+    sp += [(*pol(TPIV, 0.0228, a_e + 9), 0.3558), (*pol(TPIV, 0.0245, a_e + 16), 0.3570), (*pol(TPIV, 0.0245, a_e + 18), 0.3588)]
     k.tube("tensioner_spring", sp, 0.0017, dark, seg=8)
     F("tensioner_base", (t_ear[0], t_ear[1], 0.321), 0.006, 0.006, nut=False)
-    arm = prism("tensioner_arm", hull([(TPIV[0], TPIV[1], 0.020), (TENS[0], TENS[1], 0.0105)]), 0.350, 0.360, silver)
+    arm = prism("tensioner_arm", hull([(TPIV[0], TPIV[1], 0.020), (TENS[0], TENS[1], 0.0105)]), 0.358, 0.368, silver)
     mid = ((TPIV[0] + TENS[0]) / 2, (TPIV[1] + TENS[1]) / 2)
     ang = math.degrees(math.atan2(TENS[1] - TPIV[1], TENS[0] - TPIV[0]))
-    drive = k.lathe("_tens_hex", [(0, 0.359), (0.0085, 0.359), (0.0085, 0.3645), (0.0075, 0.3655), (0, 0.3655)],
+    drive = k.lathe("_tens_hex", [(0, 0.367), (0.0085, 0.367), (0.0085, 0.3725), (0.0075, 0.3735), (0, 0.3735)],
                     (*pol(TPIV, 0.034, ang), 0), (0, 0, 1), silver, 6)
     stop2 = prism("_tens_tab", [pol(TPIV, 0.0185, 2), pol(TPIV, 0.0275, 2), pol(TPIV, 0.0275, -14),
-                                pol(TPIV, 0.0185, -14)], 0.3505, 0.360, silver)
+                                pol(TPIV, 0.0185, -14)], 0.3585, 0.368, silver)
     union(arm, [drive, stop2])
-    cut(arm, [k.cyl("_tens_sq", (*pol(TPIV, 0.034, ang), 0.3615), (*pol(TPIV, 0.034, ang), 0.37), 0.0048, silver, seg=4)])
+    cut(arm, [k.cyl("_tens_sq", (*pol(TPIV, 0.034, ang), 0.3695), (*pol(TPIV, 0.034, ang), 0.378), 0.0048, silver, seg=4)])
     k.bevel(arm, 0.001, 2, angle=40)
-    F("tensioner_pivot", (TPIV[0], TPIV[1], 0.360), 0.010, 0.010, nut=False)
-    zl("tensioner_bearing", [(0, 0.327), (0.0125, 0.327), (0.0125, 0.3485), (0.0118, 0.3485), (0.0112, 0.3478),
-                             (0.0075, 0.3478), (0.0068, 0.350), (0, 0.350)], TENS, dark, 64)
-    zl("tensioner_pulley", [(0.0122, 0.3300), (0.0205, 0.3300), (0.0215, 0.3275)] + flat_rim(R_TENS, 0.3275, 0.3493, lips=False) +
-       [(0.0215, 0.3493), (0.0205, 0.3470), (0.0122, 0.3470)], TENS, purple)
-    F("tensioner_pulley", (TENS[0], TENS[1], 0.360), 0.008, 0.010, nut=False, thread=0.012)
+    F("tensioner_pivot", (TPIV[0], TPIV[1], 0.368), 0.010, 0.010, nut=False)
+    zl("tensioner_bearing", [(0, 0.327), (0.0125, 0.327), (0.0125, 0.3565), (0.0118, 0.3565), (0.0112, 0.3558),
+                             (0.0075, 0.3558), (0.0068, 0.358), (0, 0.358)], TENS, dark, 64)
+    zl("tensioner_pulley", [(0.0122, 0.3300), (0.0205, 0.3300), (0.0215, 0.3275)] + flat_rim(R_TENS, 0.3275, 0.3573, lips=False) +
+       [(0.0215, 0.3573), (0.0205, 0.3550), (0.0122, 0.3550)], TENS, purple)
+    F("tensioner_pulley", (TENS[0], TENS[1], 0.368), 0.008, 0.010, nut=False, thread=0.012)
 
     # ========================================================================= idler + alternator adjuster bracket
     e1, e2 = (0.140, 0.392), (0.112, 0.417)
@@ -284,17 +293,17 @@ def build(k):
     k.bevel(brk, 0.0008, 2, angle=40)
     F("idler_bracket_1", (e1[0], e1[1], 0.323), 0.008, 0.008, nut=False)
     F("idler_bracket_2", (e2[0], e2[1], 0.323), 0.008, 0.008, nut=False)
-    zl("idler_bearing", [(0, 0.327), (0.012, 0.327), (0.012, 0.3485), (0.0113, 0.3485), (0.0107, 0.3478),
-                         (0.0072, 0.3478), (0.0066, 0.349), (0, 0.349)], IDLER, dark, 64)
+    zl("idler_bearing", [(0, 0.327), (0.012, 0.327), (0.012, 0.3565), (0.0113, 0.3565), (0.0107, 0.3558),
+                         (0.0072, 0.3558), (0.0066, 0.357), (0, 0.357)], IDLER, dark, 64)
     idl = zl("idler_pulley", [(0.0117, 0.3305), (0.0215, 0.3305), (0.0225, RZ0)] + flat_rim(R_IDLER) +
-             [(0.0225, RZ1), (0.0215, 0.3455), (0.0117, 0.3455)], IDLER, poly)
+             [(0.0225, RZ1), (0.0215, 0.3535), (0.0117, 0.3535)], IDLER, poly)
     spokes = [prism(f"_isp{i}", [pol(IDLER, 0.0125, 30 * i - 4.2), pol(IDLER, 0.0225, 30 * i - 2.3),
-                                 pol(IDLER, 0.0225, 30 * i + 2.3), pol(IDLER, 0.0125, 30 * i + 4.2)], 0.3285, 0.3483, poly)
+                                 pol(IDLER, 0.0225, 30 * i + 2.3), pol(IDLER, 0.0125, 30 * i + 4.2)], 0.3285, 0.3563, poly)
               for i in range(12)]
     idl = k.join("idler_pulley_ribbed", [idl] + spokes)
     idl.name = "idler_pulley"
-    zl("idler_dust_cap", [(0, 0.349), (0.0105, 0.349), (0.0105, 0.3502), (0.0095, 0.3512), (0, 0.3512)], IDLER, steel, 48)
-    F("idler_pulley", (IDLER[0], IDLER[1], 0.3512), 0.008, 0.0242, nut=False, thread=0.006)
+    zl("idler_dust_cap", [(0, 0.357), (0.0105, 0.357), (0.0105, 0.3582), (0.0095, 0.3592), (0, 0.3592)], IDLER, steel, 48)
+    F("idler_pulley", (IDLER[0], IDLER[1], 0.3592), 0.008, 0.0322, nut=False, thread=0.006)
 
     # ========================================================================= alternator
     c = ALT
@@ -342,6 +351,8 @@ def build(k):
                           0.212, 0.226, silver))
     lugs.append(prism("_ar_piv", hull([(ALT_PIVOT[0], ALT_PIVOT[1], 0.011), (*pol(c, 0.062, 238), 0.003), (*pol(c, 0.062, 272), 0.003)]),
                       0.193, 0.215, silver))
+    lugs.append(prism("_ar_top", hull([(ALT_TOP[0], ALT_TOP[1], 0.009), (*pol(c, 0.062, 100), 0.003), (*pol(c, 0.062, 124), 0.003)]),
+                      0.200, 0.212, silver))
     union(rh, lugs)
     k.bevel(rh, 0.0007, 2, angle=40)
     for i, a in enumerate((45, 135, 225, 315)):
@@ -386,9 +397,9 @@ def build(k):
         F(f"alternator_rear_cover_{i + 1}", (p[0], p[1], 0.171), 0.004, 0.015, direction=(0, 0, 1), nut=False)
     # pulley on the shaft nose
     zl("alternator_pulley", [(0, 0.309), (0.008, 0.309), (0.008, 0.312), (0.013, 0.312), (0.013, 0.3245), (0.0145, RZ0),
-                             (0.0295, RZ0)] + ribs(R_ALT) + [(0.0295, RZ1), (0.0185, RZ1), (0.017, 0.3485), (0.017, 0.342),
-                                                               (0, 0.342)], c, steel, 96)
-    F("alternator_pulley", (c[0], c[1], 0.342), 0.010, 0.010, nut=False)
+                             (0.0295, RZ0)] + ribs(R_ALT) + [(0.0295, RZ1), (0.0185, RZ1), (0.017, 0.3565), (0.017, 0.350),
+                                                               (0, 0.350)], c, steel, 96)
+    F("alternator_pulley", (c[0], c[1], 0.350), 0.010, 0.010, nut=False)
 
     # alternator bracket on the block side
     bx = BLOCK_X
@@ -403,9 +414,21 @@ def build(k):
     cut(plate, [k.bevel(prism("_ab_pocket", hull([(0.190, 0.228, 0.004), (0.190, 0.250, 0.004), (0.206, 0.243, 0.004)]),
                               0.236, 0.25, silver), 0.001, 2)])
     k.bevel(plate, 0.001, 2, angle=40)
-    for i, (y, z) in enumerate(((0.287, 0.175), (0.287, 0.232), (0.220, 0.172))):
+    for i, (y, z) in enumerate(((0.287, 0.175), (0.287, 0.232), (0.252, 0.172))):
         F(f"alternator_bracket_{i + 1}", (bx + 0.008, y, z), 0.008, 0.008, direction=(-1, 0, 0), nut=False)
     F("alternator_pivot", (ALT_PIVOT[0], ALT_PIVOT[1], 0.305), 0.010, 0.115)
+    # upper stay: strip bolted to the block's accessory pad above the alternator, arm out to the rear-housing top ear
+    st = prism("alternator_upper_stay", hull([(0.169, 0.401, 0.003), (0.241, 0.401, 0.003), (0.241, 0.418, 0.003), (0.169, 0.418, 0.003)]),
+               bx, bx + 0.006, silver, axis="x")
+    s_arm = prism("_aus_arm", hull([(bx + 0.003, 0.4005, 0.0), (bx + 0.003, 0.4185, 0.0), (ALT_TOP[0], ALT_TOP[1], 0.009)]),
+                  0.212, 0.224, silver)
+    s_g1 = prism("_aus_g1", [(bx + 0.004, 0.212), (bx + 0.004, 0.193), (0.200, 0.212)], 0.4065, 0.4125, silver, axis="y")
+    s_g2 = prism("_aus_g2", [(bx + 0.004, 0.224), (0.196, 0.224), (bx + 0.004, 0.2255)], 0.4065, 0.4125, silver, axis="y")
+    union(st, [s_arm, s_g1, s_g2])
+    k.bevel(st, 0.0008, 2, angle=40)
+    for i, z in enumerate((0.178, 0.234)):
+        F(f"alternator_upper_stay_{i + 1}", (bx + 0.006, 0.4095, z), 0.008, 0.006, direction=(-1, 0, 0), nut=False)
+    F("alternator_upper_stay_ear", (ALT_TOP[0], ALT_TOP[1], 0.224), 0.008, 0.012, nut=False, thread=0.010)
     F("alternator_adjuster", (ALT_EAR[0], ALT_EAR[1], 0.323), 0.008, 0.008, nut=False, thread=0.014)
 
     # ========================================================================= A/C compressor (electric scroll) on -x

@@ -18,8 +18,9 @@ O = {1: (-0.265, 0.630, 0.145), 2: (-0.270, 0.660, -0.059), 3: (-0.275, 0.655, -
 OUT_A = (-0.265, 0.200, -0.415)
 R_OUT_A = 0.045
 R_DP = {1: 0.036, 2: 0.028, 3: 0.036, 4: 0.017}
-LOG_X, LOG_Y, R_LOG = -0.235, 0.468, 0.025
+LOG_X, LOG_Y, R_LOG = -0.237, 0.467, 0.028
 R_RUN_A = 0.016
+RELIEF_DY = 0.0
 # bank B
 B_PORT_X, B_PORT_Y = 0.172, 0.545
 OUT_B = (0.330, 0.330, -0.300)
@@ -118,22 +119,102 @@ def bead(k, p, t, r, mat, h=0.0010, w=0.0019, seg=28):
     return k.smooth(k.lathe(nm("bd"), prof, p, t, mat, seg))
 
 
-def pipe(k, pcs, way, r, R, mat, weld, zones=None, seg=28, beads=True):
-    """Pie-cut pipe along `way` appended to pcs. zones = [(length, material), ...] from the start."""
+_PAL = {}          # heat-colour palette, filled in build()
+
+
+def hot(scale=1.0):
+    """Graded heat zone from a hot end: straw -> purple -> blue -> two fading rings -> bare titanium."""
+    P = _PAL
+    return [(0.0055 * scale, P["straw"]), (0.0065 * scale, P["tint"]), (0.0045 * scale, P["hblue"]),
+            (0.0035 * scale, P["fade1"]), (0.0035 * scale, P["fade2"])]
+
+
+def warm(scale=1.0):
+    """Shorter graded zone (welds further from the port): purple -> blue -> fading rings."""
+    P = _PAL
+    return [(0.0045 * scale, P["tint"]), (0.0035 * scale, P["hblue"]), (0.003 * scale, P["fade1"]),
+            (0.003 * scale, P["fade2"])]
+
+
+def runs(k, pcs, pts, r, mat, marks, seg=28):
+    """Tube along pts in lengths of different material. marks = [(s0, s1, material)] in arc length; later
+    marks win. Lengths butt on flat cuts so the pipe stays one continuous surface."""
+    cum = [0.0]
+    for i in range(len(pts) - 1):
+        cum.append(cum[-1] + L(S(pts[i + 1], pts[i])))
+    tot = cum[-1]
+    bps = {0.0, tot}
+    for s0, s1, _ in marks:
+        for s_ in (s0, s1):
+            if 0.0006 < s_ < tot - 0.0006:
+                bps.add(s_)
+    bps = sorted(bps)
+    clean = [bps[0]]
+    for b in bps[1:]:
+        if b - clean[-1] > 0.0006:
+            clean.append(b)
+    clean[-1] = tot
+    spans = []
+    for i in range(len(clean) - 1):
+        mid = (clean[i] + clean[i + 1]) / 2
+        m = mat
+        for s0, s1, mm in marks:
+            if s0 <= mid <= s1:
+                m = mm
+        if spans and spans[-1][2] is m:
+            spans[-1][1] = clean[i + 1]
+        else:
+            spans.append([clean[i], clean[i + 1], m])
+
+    def at(s_):
+        for i in range(len(pts) - 1):
+            if s_ <= cum[i + 1] + 1e-9:
+                l = cum[i + 1] - cum[i]
+                return A(pts[i], M(S(pts[i + 1], pts[i]), (s_ - cum[i]) / l))
+        return pts[-1]
+    for s0, s1, m in spans:
+        sub = [at(s0)] + [pts[i] for i in range(1, len(pts) - 1) if s0 + 2e-4 < cum[i] < s1 - 2e-4] + [at(s1)]
+        pcs.append(k.tube(nm("t"), sub, r, m, seg=seg, smooth_path=False))
+
+
+def pipe(k, pcs, way, r, R, mat, weld, zones=None, seg=28, beads=True, end_zones=None, halo=True):
+    """Pie-cut pipe along `way` appended to pcs. zones / end_zones = [(length, material), ...] graded heat
+    colour from the start / from the end. Every pie-cut weld gets a narrow heat halo."""
     pts, joints = route(way, R)
-    rest = pts
-    for (lz, mz) in (zones or []):
-        head, tail = split(rest, lz)
-        if tail is None or len(tail) < 2:
-            break
-        pcs.append(k.tube(nm("t"), head, r, mz, seg=seg, smooth_path=False))
-        pcs.append(bead(k, tail[0], N(S(tail[1], tail[0])), r, weld, h=0.0009, w=0.0016))
-        rest = tail
-    pcs.append(k.tube(nm("t"), rest, r, mat, seg=seg, smooth_path=False))
+    cum = [0.0]
+    for i in range(len(pts) - 1):
+        cum.append(cum[-1] + L(S(pts[i + 1], pts[i])))
+    marks = []
+    if halo and beads:
+        for i in range(1, len(pts) - 1):
+            hw = min(0.0030, 0.27 * (cum[i] - cum[i - 1]), 0.27 * (cum[i + 1] - cum[i]))
+            marks.append((cum[i] - hw, cum[i] + hw, _PAL["halo"]))
+    s_ = 0.0
+    for lz, mz in (zones or []):
+        marks.append((s_, s_ + lz, mz))
+        s_ += lz
+    s_ = cum[-1]
+    for lz, mz in (end_zones or []):
+        marks.append((s_ - lz, s_, mz))
+        s_ -= lz
+    runs(k, pcs, pts, r, mat, marks, seg)
     if beads:
         for p, t in joints:
             pcs.append(bead(k, p, t, r, weld))
     return pts, joints
+
+
+def overlay(k, pcs, p, d, r, spec, seg=40, r_end=None, length=None):
+    """Thin colour rings on a STRAIGHT (or conical) length: from p along d, spec = [(len, material)].
+    r_end/length describe a cone (radius r at p, r_end at p + d*length)."""
+    a = 0.0
+    for lz, mz in spec:
+        def rr(t):
+            return r if r_end is None else r + (r_end - r) * t / length
+        r0, r1 = rr(a), rr(a + lz)
+        prof = [(r0 - 0.0010, a), (r0 + 0.0003, a), (r1 + 0.0003, a + lz), (r1 - 0.0010, a + lz)]
+        pcs.append(k.smooth(k.lathe(nm("ov"), prof, p, d, mz, seg)))
+        a += lz
 
 
 def cone(k, pcs, p, q, r1, r2, mat, seg=28):
@@ -288,7 +369,7 @@ def wastegate(k, name, base, axis, side, mats, s=1.0, port_len=0.012, flip=1):
     pc = A(base, M(ax, 0.0165))
     pr = 0.0105 * s
     stub = k.cyl(nm("wg"), A(pc, M(side, rb * 0.5)), A(pc, M(side, rb + port_len)), pr, purple, seg=32)
-    bore = k.cyl(nm("wg"), A(pc, M(side, rb + port_len - 0.010)), A(pc, M(side, rb + port_len + 0.004)), pr - 0.0022, purple, seg=32)
+    bore = k.cyl(nm("wg"), A(pc, M(side, rb * 0.5 + 0.003)), A(pc, M(side, rb + port_len + 0.004)), pr - 0.0022, purple, seg=32)
     k.boolean(stub, bore)
     k.smooth(stub)
     body.append(stub)
@@ -343,6 +424,10 @@ def build(k):
     gold = k.mat("anodized_gold", 0xC9A227, 0.35, 0.80)
     black = k.mat("rubber_black", 0x151515, 0.80, 0.0)
     spring_m = k.mat("brushed_spring_steel", 0x6E7278, 0.35, 0.95)
+    _PAL.update(ti=ti, straw=straw, tint=tint, hblue=hblue,
+                fade1=k.mat("brushed_heat_tint_fade_1", 0x7C6FB6, 0.32, 0.88),
+                fade2=k.mat("brushed_heat_tint_fade_2", 0x9489A2, 0.34, 0.86),
+                halo=k.mat("brushed_heat_tint_halo", 0x9A92A4, 0.33, 0.87))
     M_ = (ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, spring_m)
     bank_a(k, *M_)
     bank_b(k, *M_)
@@ -355,14 +440,17 @@ def bank_a(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     plate = k.box(nm("pl"), (-0.166, 0.555, 0.005), (0.012, 0.060, 0.460), steel)
     for zc in (0.135, 0.005, -0.125):     # expansion slits between the ports
         k.boolean(plate, k.box(nm("sl"), (-0.166, 0.555, zc), (0.03, 0.022, 0.0026), steel))
+    # relief under the charge pipe that crosses the rear top corner (5 mm+ clear of 60_intake's collector)
+    k.boolean(plate, k.box(nm("rl"), (-0.166, 0.5935 + RELIEF_DY, -0.205), (0.03, 0.040, 0.070), steel))
+    k.boolean(plate, k.cyl(nm("rl"), (-0.185, 0.5815 + RELIEF_DY, -0.170), (-0.150, 0.5815 + RELIEF_DY, -0.170), 0.008, steel, seg=32))
     k.bevel(plate, 0.0012, 2)
     man.append(plate)
     run_end_z = (0.085, 0.035, -0.072, -0.185)
     for i, zc in enumerate(CYL_Z):
         port = (A_PORT_X + 0.002, A_PORT_Y, zc)
-        kk = (-0.203, A_PORT_Y, zc)
+        kk = (-0.194 if i in (0, 3) else -0.203, A_PORT_Y, zc)    # 1 and 4 dive at once (T1 scroll / E3 charge pipe above)
         end = (LOG_X, LOG_Y, run_end_z[i])
-        pipe(k, man, [port, kk, end], R_RUN_A, 0.028, tint, weld, zones=[(0.030, straw)])
+        pipe(k, man, [port, kk, end], R_RUN_A, 0.028, ti, weld, zones=[(0.008, straw)] + hot(1.3)[1:])
         man.append(bead(k, (A_PORT_X, A_PORT_Y, zc), (1, 0, 0), R_RUN_A, weld, h=0.0016, w=0.0028))
         b0 = A(end, M(N(S(kk, end)), 0.08))
         seam(k, man, b0, end, R_RUN_A, (LOG_X, LOG_Y, 0), (0, 0, 1), R_LOG + 0.0003, weld)
@@ -396,9 +484,8 @@ def bank_a(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
         fc = F[i][0]
         flange_ring(k, man, fc, (0, -1, 0), rr - 0.003, rf, 0.008, steel)
         man.append(bead(k, (fc[0], fc[1] - 0.008, fc[2]), (0, 1, 0), rr, weld, h=0.0011, w=0.002))
-        # heat-tint band under the flange
-        man.append(k.smooth(k.lathe(nm("hb"), [(rr - 0.001, -0.026), (rr + 0.0003, -0.026), (rr + 0.0003, -0.0105),
-                                              (rr - 0.001, -0.0105)], fc, (0, 1, 0), tint if i != 4 else hblue, 32)))
+        # graded heat colour under the flange weld
+        overlay(k, man, (fc[0], fc[1] - 0.0105, fc[2]), (0, -1, 0), rr, warm(0.95), seg=32)
     manifold = k.join("exhaust_manifold_a_weldment", man)
     # pressure/EGT plug in the log
     plug_host = []
@@ -406,6 +493,8 @@ def bank_a(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     n = 0
     for zc in (0.2275, 0.135, 0.005, -0.125, -0.2175):
         for y in (0.5325, 0.5775):
+            if zc < -0.2 and y > 0.56:
+                continue                                   # relieved corner (charge pipe passes over it)
             n += 1
             k.fasten(f"manifold_a_stud_{n}", (-0.172, y, zc), (1, 0, 0), 0.006, 0.012, nut=False, thread=0.0045)
     # bolts up through the riser flanges into the turbine inlet flanges
@@ -442,7 +531,8 @@ def bank_a(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     tail_pts, tail_j = route([P(tlen - 0.014), dd1, vb, OUT_A], [0.08, 0.06])
     cut_i = len(tail_pts) - 4
     col.append(k.tube(nm("tr"), tail_pts[:cut_i + 1], [0.043] + [R_OUT_A] * cut_i, ti, seg=40, smooth_path=False))
-    hollow_end(k, col, tail_pts[cut_i:], R_OUT_A, hblue, seg=48)
+    hollow_end(k, col, tail_pts[cut_i:], R_OUT_A, ti, seg=48)
+    overlay(k, col, A(OUT_A, (0, 0, 0.006)), (0, 0, 1), R_OUT_A, warm(0.8), seg=56)
     for p, t in tail_j:
         col.append(bead(k, p, t, R_OUT_A, weld))
     # rolled lip + tint bands at the outlet
@@ -479,7 +569,7 @@ def bank_a(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     p1 = []
     flange_ring(k, p1, O[1], (0, 0, -1), R_DP[1] - 0.003, R_DP[1] + 0.006, 0.006, steel)
     pipe(k, p1, [A(O[1], (0, 0, -0.0005)), a1, b1, c1, P(s_slip + 0.014)], R_DP[1], [0.038, 0.045, 0.050], ti, weld,
-         zones=[(0.035, straw), (0.03, tint), (0.025, hblue)])
+         zones=[(0.012, straw)] + hot(1.6)[1:])
     p1.append(bead(k, A(O[1], (0, 0, -0.006)), (0, 0, 1), R_DP[1], weld))
     dps[1] = p1
     # DP2 with the wastegate stub
@@ -489,7 +579,7 @@ def bank_a(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     flange_ring(k, p2, O[2], (0, 0, -1), R_DP[2] - 0.003, R_DP[2] + 0.006, 0.006, steel)
     st2, bd2 = slip[2]
     pipe(k, p2, [A(O[2], (0, 0, -0.0005)), a2, b2, c2, A(st2, M(bd2, 0.014))], R_DP[2], [0.038, 0.040, 0.045], ti, weld,
-         zones=[(0.030, straw), (0.03, tint), (0.02, hblue)])
+         zones=[(0.012, straw)] + hot(1.5)[1:])
     p2.append(bead(k, A(O[2], (0, 0, -0.006)), (0, 0, 1), R_DP[2], weld))
     wg_c = (-0.325, 0.500, -0.105)
     wg_face = (-0.362, 0.500, -0.105)
@@ -502,7 +592,7 @@ def bank_a(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     flange_ring(k, p3, O[3], (0, 0, -1), R_DP[3] - 0.003, R_DP[3] + 0.006, 0.006, steel)
     st3, bd3 = slip[3]
     pipe(k, p3, [A(O[3], (0, 0, -0.0005)), a3, A(st3, M(bd3, 0.014))], R_DP[3], [0.040], ti, weld,
-         zones=[(0.030, straw), (0.03, tint), (0.025, hblue)])
+         zones=[(0.012, straw)] + hot(1.6)[1:])
     p3.append(bead(k, A(O[3], (0, 0, -0.006)), (0, 0, 1), R_DP[3], weld))
     d3 = N(S(A(st3, M(bd3, 0.014)), a3))
     vj3 = A(a3, M(d3, 0.165))
@@ -519,7 +609,7 @@ def bank_a(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     flange_ring(k, p4, O[4], (0, 0, -1), R_DP[4] - 0.003, R_DP[4] + 0.005, 0.005, steel)
     st4, bd4 = slip[4]
     pipe(k, p4, [A(O[4], (0, 0, -0.0005)), a4, m4, b4, c4, A(st4, M(bd4, 0.014))], R_DP[4], [0.018, 0.030, 0.030, 0.030], ti, weld,
-         zones=[(0.028, straw), (0.03, tint), (0.02, hblue)])
+         zones=[(0.010, straw)] + hot(1.2)[1:])
     dps[4] = p4
 
     # slip-joint springs (two per joint)
@@ -570,50 +660,51 @@ def bank_b(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
             k.fasten(f"header_b_stud_{n}", (0.172, y, zc), (-1, 0, 0), 0.006, 0.012, nut=False, thread=0.0045)
 
     # ---------------- layout of the 4-2-1
+    # Pair 1-2 runs in the OUTER plane (two long diagonals, readable from the +x side); pair 3-4 drops in the
+    # inner plane behind them; the two secondaries meet in a horizontal Y at Mf, megaphone along dB.
     dB = N((0.20, -0.06, -1.0))
     wB = N((-dB[2], 0.0, dB[0]))                       # outboard, perpendicular to dB
     Mf = S(OUT_B, M(dB, 0.085))                        # final merge point
-    al_f = math.radians(25)
-    d_t = N(A(M(dB, math.cos(al_f)), M(wB, math.sin(al_f))))     # trunk (1-2 secondary) heading at the merge
-    d_s = N(A(M(dB, math.cos(al_f)), M(wB, -math.sin(al_f))))    # 3-4 secondary heading at the merge
+    al_t, al_s = math.radians(15), math.radians(30)
+    d_t = N(A(M(dB, math.cos(al_t)), M(wB, -math.sin(al_t))))    # 1-2 trunk heading at the merge (from outboard)
+    d_s = N(A(M(dB, math.cos(al_s)), M(wB, math.sin(al_s))))     # 3-4 secondary heading at the merge (from inboard)
     Q12 = S(Mf, M(d_t, 0.090))
     h12 = N((0.0, -0.55, -0.835))
-    C34 = S(Mf, M(d_s, 0.100))
-    M34 = (C34[0], 0.400, C34[2])
+    Z34 = (CYL_Z[2] + CYL_Z[3]) / 2
+    C34 = S(Mf, M(d_s, (Mf[2] - Z34) / d_s[2]))
+    M34 = (C34[0], 0.400, Z34)
     al_p = math.radians(15)
-    # rear pair: merge heading straight down
-    a3 = (0.0, -math.cos(al_p), -math.sin(al_p))
-    a4 = (0.0, -math.cos(al_p), math.sin(al_p))
-    t3 = (B_PORT_Y - M34[1]) / math.cos(al_p)
+    # rear pair: merge heading straight down, legs fan out to the two ports
+    al_q = math.atan2((CYL_Z[2] - CYL_Z[3]) / 2, B_PORT_Y - M34[1])
+    a3 = (0.0, -math.cos(al_q), -math.sin(al_q))
+    a4 = (0.0, -math.cos(al_q), math.sin(al_q))
+    t3 = (B_PORT_Y - M34[1]) / math.cos(al_q)
     K3, K4 = S(M34, M(a3, t3)), S(M34, M(a4, t3))
     # front pair: merge on the trunk line, plane x = Q12.x
     e12 = N((0.0, 0.835, -0.55))
     a1 = N(A(M(h12, math.cos(al_p)), M(e12, math.sin(al_p))))
     a2 = N(A(M(h12, math.cos(al_p)), M(e12, -math.sin(al_p))))
-    K2 = (Q12[0], B_PORT_Y, CYL_Z[1])
-    # solve Q12 - h12*s = K2 + a2*t  in (y, z)
-    det = (-h12[1]) * (-a2[2]) - (-a2[1]) * (-h12[2])
-    ry, rz = K2[1] - Q12[1], K2[2] - Q12[2]
-    s12 = (ry * (-a2[2]) - (-a2[1]) * rz) / det
-    M12 = S(Q12, M(h12, s12))
-    t2 = L(S(M12, K2))
+    M12 = S(Q12, M(h12, 0.085))
+    t2 = (B_PORT_Y - M12[1]) / (-a2[1])
+    K2 = S(M12, M(a2, t2))
     K1 = (Q12[0], B_PORT_Y, CYL_Z[0])
     K1b = S(M12, M(a1, 0.270))
     LEG = 0.112                                        # collector inlet leg length (crotch is 0.073 upstream)
+    WG_X, WG_Z = 0.373, -0.045                         # wastegate / dump line plane, outboard of the primaries
 
     # ---------------- primaries (slip over the flange stubs, slip into the pair collectors)
     pri = {}
     ways = {
         1: [(0.188, B_PORT_Y, CYL_Z[0]), K1, K1b, S(M12, M(a1, LEG - 0.014))],
-        2: [(0.188, B_PORT_Y, CYL_Z[1]), K2, S(M12, M(a2, LEG - 0.014))],
-        3: [(0.188, B_PORT_Y, CYL_Z[2]), (0.215, B_PORT_Y, CYL_Z[2]), K3, S(M34, M(a3, LEG - 0.014))],
-        4: [(0.188, B_PORT_Y, CYL_Z[3]), (0.215, B_PORT_Y, CYL_Z[3]), K4, S(M34, M(a4, LEG - 0.014))],
+        2: [(0.188, B_PORT_Y, CYL_Z[1]), (0.222, B_PORT_Y, CYL_Z[1]), K2, S(M12, M(a2, LEG - 0.014))],
+        3: [(0.188, B_PORT_Y, CYL_Z[2]), K3, S(M34, M(a3, LEG - 0.014))],
+        4: [(0.188, B_PORT_Y, CYL_Z[3]), K4, S(M34, M(a4, LEG - 0.014))],
     }
-    radii = {1: [0.036, 0.040], 2: [0.036], 3: [0.04, 0.036], 4: [0.04, 0.036]}
+    radii = {1: [0.036, 0.040], 2: [0.030, 0.036], 3: [0.030], 4: [0.030]}
     for i in (1, 2, 3, 4):
         pcs = []
-        pipe(k, pcs, ways[i], R_PRI, radii[i], ti, weld, zones=[(0.030, straw), (0.028, tint), (0.022, hblue)])
-        socket(k, pcs, (0.184, B_PORT_Y, CYL_Z[i - 1]), (1, 0, 0), R_PRI - 0.0005, straw, weld, length=0.020)
+        pipe(k, pcs, ways[i], R_PRI, radii[i], ti, weld, zones=[(0.0185, ti)] + hot(1.25)[1:])
+        socket(k, pcs, (0.184, B_PORT_Y, CYL_Z[i - 1]), (1, 0, 0), R_PRI - 0.0005, ti, weld, length=0.020)
         pri[i] = pcs
 
     # ---------------- pair collector 1-2 (merge, spike, cone, outlet spigot, wastegate stub)
@@ -637,10 +728,10 @@ def bank_b(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     Jt = S(Q12, M(h12, 0.046))                         # slip joint trunk -> final collector
     c12.append(k.tube(nm("sp"), [M12, A(Jt, M(h12, 0.014))], R_SEC, ti, seg=36, smooth_path=False))
     # wastegate branch off the 1-2 collector
-    wg_base = (0.360, 0.441, -0.035)
+    wg_base = (WG_X, 0.441, WG_Z)
     T0 = A(M12, M(h12, 0.014))
     r_ws = 0.013
-    wway = [T0, (0.360, T0[1] + 0.012, -0.035), (0.360, wg_base[1] - 0.0005, -0.035)]
+    wway = [T0, (WG_X, T0[1] + 0.012, WG_Z), (WG_X, wg_base[1] - 0.0005, WG_Z)]
     pipe(k, c12, wway, r_ws, 0.022, ti, weld)
     seam(k, c12, A(T0, M(N(S(wway[1], T0)), 0.09)), T0, r_ws, M12, h12, R_SEC + 0.0003, weld)
     flange_ring(k, c12, wg_base, (0, -1, 0), 0.009, 0.021, 0.004, steel)
@@ -652,14 +743,16 @@ def bank_b(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
         st = S(M34, M(a_, LEG))
         fin.append(k.tube(nm("lg"), [st, M34], R_PRI, ti, seg=32, smooth_path=False))
         socket(k, fin, S(st, M(a_, 0.004)), a_, R_PRI, ti, weld, length=0.022)
-    ymerge(fin, M34, (0, -1, 0), a3, a4, R_PRI, R_SEC, al_p, cone_len=0.026)
-    pipe(k, fin, [M34, C34, Mf], R_SEC, 0.040, ti, weld)
+    ymerge(fin, M34, (0, -1, 0), a3, a4, R_PRI, R_SEC, al_q, cone_len=0.026)
+    pipe(k, fin, [M34, C34, Mf], R_SEC, 0.034, ti, weld)
     pipe(k, fin, [S(Jt, M(h12, 0.0)), Q12, Mf], R_SEC, 0.050, ti, weld)
     socket(k, fin, S(Jt, M(h12, 0.004)), h12, R_SEC, ti, weld, length=0.024)
     # final merge
     seam(k, fin, S(Mf, M(d_s, 0.2)), Mf, R_SEC, Mf, d_t, R_SEC + 0.0002, weld, wr=0.002)
-    crotch = S(Mf, M(dB, R_SEC / math.sin(al_f) * math.cos(al_f)))
-    fin.append(k.tube(nm("spk"), [A(crotch, M(dB, 0.014)), S(crotch, M(dB, 0.034))], [0.0085, 0.0012], weld, seg=16,
+    al_f = (al_t + al_s) / 2
+    bis = N(A(d_t, d_s))
+    crotch = S(Mf, M(bis, R_SEC / math.tan(al_f)))
+    fin.append(k.tube(nm("spk"), [A(crotch, M(bis, 0.014)), S(crotch, M(bis, 0.034))], [0.0085, 0.0012], weld, seg=16,
                       smooth_path=False))
     r_bulge, r_waist = 0.0405, 0.034
     cone(k, fin, S(Mf, M(dB, 0.030)), A(Mf, M(dB, 0.022)), r_bulge, r_waist, ti, seg=48)
@@ -667,11 +760,10 @@ def bank_b(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     fin.append(bead(k, A(Mf, M(dB, 0.022)), dB, r_waist, weld))
     mid = A(Mf, M(dB, 0.060))
     hollow_end(k, fin, [A(Mf, M(dB, 0.021)), mid, OUT_B], [r_waist, 0.0375, R_OUT_B], ti, seg=48)
+    overlay(k, fin, S(OUT_B, M(dB, 0.0065)), M(dB, -1), R_OUT_B - 0.00065, warm(1.0), seg=56, r_end=0.0375, length=0.0185)
     fin.append(bead(k, mid, dB, 0.0375, weld))
     fin.append(k.smooth(k.lathe(nm("lip"), [(R_OUT_B - WALL, 0), (R_OUT_B + 0.0016, 0), (R_OUT_B + 0.0016, 0.004),
                                            (R_OUT_B - 0.0003, 0.0065), (R_OUT_B - WALL, 0.0065)], OUT_B, M(dB, -1), hblue, 56)))
-    fin.append(k.smooth(k.lathe(nm("tb"), [(R_OUT_B - 0.003, 0.0065), (R_OUT_B - 0.0006, 0.0065), (R_OUT_B - 0.0018, 0.020),
-                                          (R_OUT_B - 0.004, 0.020)], OUT_B, M(dB, -1), tint, 56)))
     # support tab under the megaphone
     Pb = A(Mf, M(dB, 0.008))
     tab_top = Pb[1] - 0.036 + 0.0025
@@ -685,7 +777,8 @@ def bank_b(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
     for i, (Mp, a_) in {1: (M12, a1), 2: (M12, a2), 3: (M34, a3), 4: (M34, a4)}.items():
         host = c12 if i < 3 else fin
         J = S(Mp, M(a_, LEG - 0.006))
-        spring_pair(k, pri[i], host, f"header_b_primary_{i}_slip_spring", J, a_, R_PRI, R_PRI + 0.0028, (1, 0, 0),
+        sd = {1: M(e12, -1), 2: e12, 3: (1, 0, 0), 4: (1, 0, 0)}[i]
+        spring_pair(k, pri[i], host, f"header_b_primary_{i}_slip_spring", J, a_, R_PRI, R_PRI + 0.0028, sd,
                     steel, spring_m, span=0.022)
     spring_pair(k, c12, fin, "header_b_secondary_slip_spring", A(Jt, M(h12, 0.008)), h12, R_SEC, R_SEC + 0.0028,
                 (1, 0, 0), steel, spring_m, span=0.022)
@@ -696,27 +789,28 @@ def bank_b(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
 
     # ---------------- purple wastegate, dump tube, gold valve, open screamer tip
     wg = wastegate(k, "wastegate_b", wg_base, (0, 1, 0), (0, 0, 1), (purple, steel, ablue, weld), s=1.0, port_len=0.012, flip=-1)
-    vband(k, "wastegate_b_vband", wg_base, (0, 1, 0), 0.021, (1, 0, -0.5), steel)
+    vband(k, "wastegate_b_vband", wg_base, (0, 1, 0), 0.021, (-0.25, 0, -1), steel)
     port = wg["port"]
     r_d = 0.0115
     vz0, vz1 = 0.068, 0.122
     vy = 0.500
     dump = []
     flange_ring(k, dump, port, (0, 0, 1), r_d - 0.003, wg["port_r"] + 0.0035, 0.003, steel, seg=32)
-    pipe(k, dump, [A(port, (0, 0, 0.0005)), (0.360, port[1], 0.020), (0.360, vy, 0.052), (0.360, vy, vz0 + 0.004)],
-         r_d, 0.020, ti, weld, zones=[(0.02, tint)])
+    pipe(k, dump, [A(port, (0, 0, 0.0005)), (WG_X, port[1], 0.020), (WG_X, vy, 0.052), (WG_X, vy, vz0 + 0.004)],
+         r_d, 0.020, ti, weld, zones=[(0.008, tint)] + warm(0.9)[1:])
     k.join("wastegate_b_dump_tube", dump)
+    vband(k, "wastegate_b_dump_vband", port, (0, 0, 1), wg["port_r"] + 0.0035, (0, 1, 0), steel)
     for j, ang in enumerate((math.pi / 2, -math.pi / 2)):
         q = (port[0] + (wg["port_r"] + 0.0005) * math.cos(ang) * 0, port[1], port[2])
     # gold valve: inline body with hex ends and a solenoid can
-    vc = (0.360, vy, vz0)
+    vc = (WG_X, vy, vz0)
     gv = [k.lathe(nm("gv"), [(0.0, 0.0), (0.0165, 0.0), (0.0165, 0.008), (0.014, 0.009), (0.0, 0.009)], vc, (0, 0, 1), gold, 6),
           k.smooth(k.lathe(nm("gv"), [(0.0, 0.009), (0.0185, 0.009), (0.020, 0.011), (0.020, 0.018), (0.0185, 0.019),
                                       (0.0185, 0.021), (0.020, 0.022), (0.020, 0.032), (0.0185, 0.033), (0.0185, 0.035),
                                       (0.020, 0.036), (0.020, 0.043), (0.0185, 0.045), (0.0, 0.045)], vc, (0, 0, 1), gold, 48)),
           k.lathe(nm("gv"), [(0.0, 0.045), (0.014, 0.045), (0.0165, 0.046), (0.0165, 0.054), (0.0, 0.054)], vc, (0, 0, 1), gold, 6)]
     # actuator tower on top
-    tc = (0.360, vy + 0.018, vz0 + 0.027)
+    tc = (WG_X, vy + 0.018, vz0 + 0.027)
     gv.append(k.smooth(k.lathe(nm("gv"), [(0.0, 0.0), (0.0105, 0.0), (0.0105, 0.004), (0.012, 0.005), (0.012, 0.022),
                                           (0.0105, 0.024), (0.0, 0.024)], tc, (0, 1, 0), gold, 32)))
     gvo = k.join("gold_valve_b_body", gv)
@@ -726,26 +820,55 @@ def bank_b(k, ti, steel, tint, straw, hblue, weld, purple, ablue, gold, black, s
         k.smooth(k.lathe(nm("gc"), [(0.0, 0.0), (0.0128, 0.0), (0.0128, 0.005), (0.010, 0.0065), (0.0, 0.0065)], capc, (0, 1, 0), ablue, 32)),
         k.lathe(nm("gc"), [(0.0, 0.0065), (0.0042, 0.0065), (0.0042, 0.011), (0.0, 0.011)], capc, (0, 1, 0), ablue, 6)])
     # screamer tip (open, hollow)
-    tipw = [(0.360, vy, vz1 - 0.004), (0.360, vy, 0.150), (0.384, vy - 0.034, 0.176)]
+    tipw = [(WG_X, vy, vz1 - 0.004), (WG_X, vy, 0.150), (WG_X + 0.010, vy - 0.034, 0.176)]
     tpts, tj = route(tipw, 0.022)
     tip = []
     tip.append(k.tube(nm("tp"), tpts[:2], r_d, ti, seg=32, smooth_path=False))
-    hollow_end(k, tip, tpts[1:], r_d, hblue, wall=0.0018, seg=32)
+    hollow_end(k, tip, tpts[1:], r_d, ti, wall=0.0018, seg=32)
     for p, t in tj:
         tip.append(bead(k, p, t, r_d, weld, h=0.001, w=0.0018))
     k.join("wastegate_b_screamer_tip", tip)
 
-    # ---------------- support bracket: block side -> tab under the megaphone
+    # ---------------- support bracket: bolted flat on the block's deck rail (x = 0.170), bent flat bar down
+    # to the tab under the megaphone
     arm_y1 = tab_top - 0.010
     arm_y0 = arm_y1 - 0.006
     zb = Pb[2]
-    br = [k.box(nm("br"), ((0.176 + Pb[0] + 0.054) / 2, (arm_y0 + arm_y1) / 2, zb), (Pb[0] + 0.054 - 0.176 + 0.004, 0.006, 0.024), steel),
-          k.box(nm("br"), (0.173, (arm_y0 + 0.360) / 2, zb), (0.006, 0.360 - arm_y0, 0.024), steel)]
-    for dz in (-0.0095, 0.0095):
-        br.append(k.tube(nm("br"), [(0.1745, 0.352, zb + dz), (0.236, arm_y1 - 0.001, zb + dz)], 0.0035, steel, seg=12, smooth_path=False))
+    yk = (arm_y0 + arm_y1) / 2
+    FOOT_Y0, FOOT_Y1 = 0.4795, 0.4975
+    cl = [(0.173, FOOT_Y1), (0.173, 0.468), (0.250, yk), (Pb[0] + 0.056, yk)]
+    left, right = [], []
+    for i_, c_ in enumerate(cl):
+        if i_ == 0:
+            t_ = N((cl[1][0] - c_[0], cl[1][1] - c_[1], 0))
+            nrm, sc = (-t_[1], t_[0]), 1.0
+        elif i_ == len(cl) - 1:
+            t_ = N((c_[0] - cl[i_ - 1][0], c_[1] - cl[i_ - 1][1], 0))
+            nrm, sc = (-t_[1], t_[0]), 1.0
+        else:
+            ta = N((c_[0] - cl[i_ - 1][0], c_[1] - cl[i_ - 1][1], 0))
+            tb = N((cl[i_ + 1][0] - c_[0], cl[i_ + 1][1] - c_[1], 0))
+            na, nb = (-ta[1], ta[0]), (-tb[1], tb[0])
+            mx, my = na[0] + nb[0], na[1] + nb[1]
+            ml = math.hypot(mx, my)
+            nrm = (mx / ml, my / ml)
+            sc = 1.0 / (nrm[0] * na[0] + nrm[1] * na[1])
+        left.append((c_[0] + nrm[0] * 0.003 * sc, c_[1] + nrm[1] * 0.003 * sc))
+        right.append((c_[0] - nrm[0] * 0.003 * sc, c_[1] - nrm[1] * 0.003 * sc))
+    poly = left + right[::-1]
+    npl = len(poly)
+    vs = [k.V(x_, y_, zb - 0.012) for x_, y_ in poly] + [k.V(x_, y_, zb + 0.012) for x_, y_ in poly]
+    fs = [(j, (j + 1) % npl, npl + (j + 1) % npl, npl + j) for j in range(npl)]
+    half = len(cl)
+    for j in range(half - 1):                              # caps as quads along the bar (no concave n-gon)
+        a_, b_, c2_, d_ = j, j + 1, npl - 2 - j, npl - 1 - j
+        fs.append((a_, b_, c2_, d_))
+        fs.append((npl + a_, npl + b_, npl + c2_, npl + d_))
+    bar = k._new(nm("br"), vs, fs, steel)
+    br = [bar, k.box(nm("br"), (0.173, (FOOT_Y0 + FOOT_Y1) / 2, zb), (0.006, FOOT_Y1 - FOOT_Y0, 0.036), steel)]
     bro = k.join("header_b_support_bracket", br)
     k.bevel(bro, 0.001, 2, angle=40)
-    for j, y in enumerate((arm_y1 + 0.016, arm_y1 + 0.037)):
-        k.fasten(f"support_bracket_block_{j + 1}", (0.176, y, zb), (-1, 0, 0), 0.008, 0.006, nut=False)
+    for j, dz in enumerate((-0.0095, 0.0095)):
+        k.fasten(f"support_bracket_block_{j + 1}", (0.176, (FOOT_Y0 + FOOT_Y1) / 2, zb + dz), (-1, 0, 0), 0.006, 0.006, nut=False)
     for j, dx in enumerate((-0.043, 0.043)):
         k.fasten(f"support_bracket_tab_{j + 1}", (Pb[0] + dx, arm_y0, zb), (0, 1, 0), 0.006, 0.016, nut=True)
