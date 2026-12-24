@@ -18,10 +18,10 @@ Overall box: x −0.83 … 0.83, y 0.14 … 1.06, z −2.14 … 1.90. Nothing ha
 |---|---|
 | Front axle line | z = **1.300**; rear axle line z = **−1.200**; hub height y = **0.330** |
 | Hub wheel-mounting face | plane \|x\| = **0.780** (outboard face of the hub flange), flange r 0.078, centre pilot r 0.035 to \|x\| 0.795, 5 wheel studs M12 on a r 0.057 circle sticking out to \|x\| = 0.820 |
-| Frame rail | box section 0.060 wide (x) × 0.100 tall (y), 4 mm wall look. Centreline per side (x sign ±): (0.36, 0.40, 1.85) → (0.36, 0.40, 0.95) → (0.44, 0.40, 0.55) → (0.44, 0.40, −0.65) → (0.40, 0.58, −1.00) → (0.40, 0.58, −2.05). So: top face y 0.45 / bottom 0.35 on the low run; top 0.63 / bottom 0.53 on the rear kick-up; inner face \|x\| = 0.33 (front horns), 0.41 (middle), 0.37 (rear); outer face 0.39 / 0.47 / 0.43 |
-| Crossmembers (frame) | front z 1.82 (y 0.40); gearbox z 0.45, **dropped**: beam y 0.215 … 0.265, z 0.425 … 0.475, between uprights at \|x\| 0.44; mid z −0.65: round tube r 0.025, centreline y 0.40, with a hump whose **centreline** reaches y 0.495 over the driveshaft (level for \|x\| < 0.20, blending down by \|x\| 0.26); kick-up z −1.00 (y 0.58); rear z −2.03 (y 0.58) |
+| Frame rail | box section 0.060 wide (x) × 0.100 tall (y), 4 mm wall look. Centreline per side (x sign ±): (0.36, 0.40, 1.85) → (0.36, 0.40, 0.95) → (**0.52**, 0.40, 0.55) → (**0.52**, 0.40, −0.65) → (0.40, 0.58, −1.00) → (0.40, 0.58, −2.05) *(v3: middle run widened from 0.44 to match refs/plan.png)*. So: top face y 0.45 / bottom 0.35 on the low run; top 0.63 / bottom 0.53 on the rear kick-up; inner face \|x\| = 0.33 (front horns), **0.49** (middle), 0.37 (rear); outer face 0.39 / **0.55** / 0.43 |
+| Crossmembers (frame) | front z 1.82 (y 0.40); gearbox z 0.45, **dropped**: beam y 0.215 … 0.265, z 0.425 … 0.475, between uprights at \|x\| **0.52**; mid z −0.65: round tube r 0.025, centreline y 0.40, with a hump whose **centreline** reaches y 0.495 over the driveshaft (level for \|x\| < 0.20, blending down by \|x\| 0.26); kick-up z −1.00 (y 0.58); rear z −2.03 (y 0.58) |
 | Front subframe (frame) | box x ±0.380, y 0.240 … 0.300, z 1.090 … 1.510, hung from the rails by uprights; **top face y = 0.300 is flat** |
-| Back-half cage (frame) | round tube r 0.022. Main hoop at z −0.72: legs from the rail top there (\|x\| 0.432, y 0.492 — the rail is already on the kick-up) to (\|x\| 0.40, y 1.02), top bar across. Rear hoop at z −1.42: legs from (\|x\| 0.40, y 0.63) to (\|x\| 0.38, y 0.95), top bar across. Top bars joining the hoops, rear stays to the rail ends, forward braces to the rails at z −0.05, diagonals |
+| Back-half cage (frame) | round tube r 0.022. Main hoop at z −0.72: legs from the rail top there (\|x\| **0.496**, y 0.492 — the rail is already on the kick-up) to (\|x\| 0.40, y 1.02), top bar across. Rear hoop at z −1.42: legs from (\|x\| 0.40, y 0.63) to (\|x\| 0.38, y 0.95), top bar across. Top bars joining the hoops, rear stays to the rail ends, forward braces to the rails at z −0.05, diagonals |
 | Gearbox axis | x = 0, y = 0.430, along z |
 
 ## Interfaces (both sides build to these exactly)
@@ -37,7 +37,7 @@ section, made with `kit.fasten` (head washer on one plate's outer face, nut wash
 | Lower arm rear pivot LR | (0.405, 0.270, **1.130**) | same |
 | Upper arm front pivot UF | (0.455, 0.520, 1.510) | same; tabs on a bracket rooted on the rail top (y 0.45) and **cantilevered 0.065 outboard** of the rail outer face; plate outline r 0.022 around the hole |
 | Upper arm rear pivot UR | (0.455, 0.520, 1.090) | same |
-| Coilover top CT | (0.475, 0.750, 1.300) | shock tower on the rail; tabs normal to z, inner faces z ±0.020, 7 mm thick, bolt M12 along z |
+| Coilover top CT | (**0.400**, 0.750, 1.300) *(v3: moved inboard so the coilover leans ~16° as in refs/front_view.png)* | shock tower standing on the rail; tabs normal to z, inner faces z ±0.020, 7 mm thick, bolt M12 along z |
 
 Frame owns the tabs/towers (welded to subframe/rails; keep subframe uprights out of z 1.40 … 1.48, the tie rods pass there).
 Front suspension owns: bushings (sleeve width 0.054, bushing shell r ≤ 0.020),
@@ -103,7 +103,7 @@ Put the LA bolt's **nut outboard** (the ARB arm passes 8 mm inboard of that clev
 ### Frame ↔ rear suspension
 | Point | Coordinates (right; mirror unless noted) | Frame side |
 |---|---|---|
-| Lower link, frame end LFp | (0.440, 0.305, −0.550) | clevis hanging under the rail (bottom y 0.35), plates normal to x, inner faces ±0.021, 8 mm |
+| Lower link, frame end LFp | (0.440, 0.305, −0.550) | clevis on a gusseted drop bracket welded to the rail's inner/bottom edge (the rail is now at \|x\| 0.49 … 0.55 there), plates normal to x, inner faces ±0.021, 8 mm |
 | Upper link, frame end UFp | (**0.330**, 0.475, −0.690) | clevis on the mid crossmember, same (the rail inner face there is x 0.405: keep the bolt end clear) |
 | Shock upper ST | (0.505, 0.860, −1.310) | outrigger from the rear hoop leg (ST is 0.12 outboard and 0.11 forward of the leg at that height); tabs normal to x, inner faces ±0.020, 7 mm |
 | Track bar frame end PF | (**+0.375**, 0.470, −1.360) — right side only | clevis normal to z hanging under the kicked-up rail (bottom y 0.53), inner faces ±0.020, 7 mm |
@@ -118,13 +118,13 @@ while the body leans 5.9°). ARB: bar r 0.012; bar ends run forward as arms to (
 | Interface | Numbers |
 |---|---|
 | Exhaust at the mid-plate | plate (driveline) has two holes r 0.037 at (±0.270, 0.300). Exhaust flanges (hex/triangular, 12 mm thick) sit on the plate **rear face z = 0.956**; 3 × M8 on a r 0.047 circle at 30° / 150° / 270° through flange and plate, nuts on the plate front face (**exhaust owns these bolts**). Flange corner radius ≤ 0.057. Pipes r 0.036 start at the flange |
-| Exhaust route | each pipe runs back inside the rails at \|x\| 0.255 … 0.270. Centreline y = **0.320** for z 0.41 … 0.49 (over the dropped gearbox crossmember, top 0.265), then down to y 0.290 through the muffler (r ≤ 0.062, z −0.14 … −0.56; the hourglass braces above are at y 0.40, r 0.02), turn-out ending before the axle with its end-face centre at (±0.360, 0.215, −0.940) |
-| Exhaust hangers | frame tab on the rail inner face: plate normal to z, 5 mm, spanning \|x\| 0.365 … 0.410, hole r 0.005 at (0.385, 0.365, −0.350); exhaust owns the rubber isolator + rod |
+| Exhaust route | each pipe leaves its flange at \|x\| 0.262, runs to z 0.34, S-bends inboard to \|x\| 0.150 by z 0.09 and stays there through the muffler *(v3: as built — matches refs/plan.png)*. Centreline y = **0.320** for z 0.41 … 0.49 (over the dropped gearbox crossmember, top 0.265), then down to y 0.290 through the muffler (r ≤ 0.062, z −0.14 … −0.56; the hourglass braces above are at y 0.40, r 0.02), turn-out ending before the axle with its end-face centre at (±0.360, 0.215, −0.940) |
+| Exhaust hangers | frame tab on the rail inner face (\|x\| 0.49): plate normal to z, 5 mm, spanning \|x\| 0.420 … 0.495, hole r 0.005 at (**0.440**, 0.365, −0.350); exhaust owns the rubber isolator + rod |
 | Fuel cell cradle | frame owns two cross beams whose **top faces are y = 0.575** at z −1.600 and −1.900 (30 mm wide in z), spanning the rails, plus side stops (4 mm plates, inner faces at \|x\| = 0.262) and **four strap pads** (top face y 0.575) at (±0.120, z −1.540) and (±0.120, z −1.960). Cell (exhaust_fuel): x ±0.260, y 0.575 … 0.815, z −1.940 … −1.560, sits on the beams; two straps run fore-aft over it at x ±0.120 and are bolted down to the pads (M8 down into each pad) |
 | Surge tank | stands on the front cradle beam, base centre (0.325, 0.575, **−1.600**), r 0.035, height 0.20 |
 | Lines | fuel line along the right rail inner/top edge, brake hard line along the left; P-clips screwed to the rail (owner of the line owns the clips) |
 
-Frame also owns: hourglass bracing (tubes r 0.020 at y 0.40 from the rails at z 0.50 and −0.62 to the loop
+Frame also owns: hourglass bracing (tubes r 0.020 at y 0.40 from the rails' inner faces at z 0.50 and −0.62 to the loop
 mounts at \|x\| 0.145, z −0.25), parachute mount on the rear crossmember, gussets and fish-plates at every welded
 joint, body mounts, and all tabs listed above.
 
