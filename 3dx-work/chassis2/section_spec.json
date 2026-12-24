@@ -1,0 +1,2 @@
+{ "tolerance": 0.0002, "stability": false,
+  "hardware": { "bolts": ["bolt_*"], "seated": ["washer_*", "nut_*"], "max_seat_overlap": 0.0005 } }
