@@ -1,0 +1,6 @@
+{ "name": "engine2 assembly", "ground_y": 0, "tolerance": 0.0002,
+  "hardware": { "bolts": ["bolt_*"], "seated": ["washer_*", "nut_*"], "max_seat_overlap": 0.0005 },
+  "constraints": [
+    { "type": "range", "expr": "$scene.minx", "min": -0.416 }, { "type": "range", "expr": "$scene.maxx", "max": 0.401 },
+    { "type": "range", "expr": "$scene.maxy", "max": 0.806 }, { "type": "range", "expr": "$scene.minz", "min": -0.421 }, { "type": "range", "expr": "$scene.maxz", "max": 0.411 }
+  ], "references": [] }

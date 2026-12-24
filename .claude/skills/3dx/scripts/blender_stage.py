@@ -40,6 +40,9 @@ def parse_args():
     p.add_argument("--samples", type=int, default=24)
     p.add_argument("--fov", type=float, default=35.0)
     p.add_argument("--views", default="front,right,back,left,top,iso")
+    p.add_argument("--no-chamfer", action="store_true",
+                   help="with --realism: shading, floor and lights only; leave the geometry untouched "
+                        "(for models that already carry their own bevels, e.g. native Blender section builds)")
     p.add_argument("--realism", action="store_true",
                    help="delivery look: real chamfers on every hard edge, procedural wear (worn edges, cavity dirt, grunge, "
                         "heat tint), finish by material name (cast_*, rubber_*, carbon_*, braid_*, brushed_*), floor, 3 area lights, denoise")
@@ -349,12 +352,17 @@ def main():
     meshes = [o for o in scene.objects if o.type == "MESH"]
     if not meshes:
         sys.exit("3dx: no meshes were imported")
-    finishing = {o.name: finish_object(o, auto_bevel=args.realism) for o in meshes}
+    finishing = {o.name: finish_object(o, auto_bevel=args.realism and not args.no_chamfer) for o in meshes}
     bpy.context.view_layer.update()
 
     center, radius, lo, hi = world_bounds(meshes)
     cams = {}
-    for name, az, el in VIEWS:
+    views = list(VIEWS)
+    for v in args.views.split(","):          # custom view: name:az:el  (e.g. hero:45:25)
+        if v.count(":") == 2:
+            n, az, el = v.split(":")
+            views.append((n, float(az), float(el)))
+    for name, az, el in views:
         cams[name] = add_camera(f"cam_{name}", az, el, args.fov, center, radius)
     scene.camera = cams["iso"]
     if args.realism:  # the studio floor runs far in front of and behind the model: do not clip it
@@ -431,6 +439,7 @@ def main():
                 pass
         out["renders"] = []
         for name in args.views.split(","):
+            name = name.split(":")[0]
             if name not in cams:
                 sys.exit(f"3dx: unknown view '{name}'")
             scene.camera = cams[name]

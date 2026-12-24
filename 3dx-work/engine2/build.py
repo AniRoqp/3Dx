@@ -40,5 +40,6 @@ for n in names:
             out.append({"part": o.name, "min": [round(v, 4) for v in plo], "max": [round(v, 4) for v in phi]})
     summary[n] = {"parts": len(obs), "triangles": sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in obs),
                   "min": [round(v, 4) for v in lo], "max": [round(v, 4) for v in hi], "outside_envelope": out}
+json.dump({o.name: sec for sec, o in kit._objs}, open(os.path.join(os.path.dirname(os.path.abspath(a.out)), "manifest.json"), "w"))
 kit.export_glb(a.out)
 print("3DX_BUILD " + json.dumps({"out": a.out, "sections": summary}))
