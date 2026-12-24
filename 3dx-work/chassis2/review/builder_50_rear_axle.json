@@ -1,0 +1,30 @@
+{
+ "section": "50_rear_axle",
+ "builds_clean": true,
+ "parts": 155,
+ "triangles": 198814,
+ "built": "File: /home/user/3Dx/3dx-work/chassis2/sections/50_rear_axle.py. Last build (`python3 build.py --only 50_rear_axle --out out/50_rear_axle/sec.glb`): 155 parts, 198,814 triangles, bounds x -0.820..0.820, y 0.160..0.500, z -1.415..-1.000, zero envelope violations. Last tdx verify: 0 errors, 0 warnings, pass.\n\nWhat exists:\n- rear_axle_housing, one weldment: banjo ring (z -1.285..-1.100, r 0.152) with seam weld, scalloped 10-boss rear flange, truncated tapered horns, tubes r 0.042 to |x| 0.700, gusset fins top and bottom, end sleeves, ring weld beads, 4-bolt housing-end flanges, caliper brackets (outboard face |x| 0.6674, 20 mm, y 0.280..0.380, z -1.415..-1.265, two M10 holes at y 0.300/0.360, z -1.330), drain boss, vent boss, and every clevis in the table with drilled holes and fillet-weld arcs at the roots: LA, UA, SL (both sides), track-bar bracket at x -0.400 (left only, 3-sided box with two z-normal plates), ARB drop brackets (flat pad bottom y 0.243, two M8 through holes at z -1.370 +/- 0.024), wheelie-bar twin plates at |x| 0.33 / 0.36.\n- diff_cover: billet, scalloped flange, dome, 12 fins to z -1.330, fill-plug boss; 10 M8 bolts + washers; diff_fill_plug, diff_drain_plug, axle_vent.\n- third_member (flange on z -1.100, dome, 10 cast webs) with 10 M10 bolts; pinion_support with 5 M8 bolts; pinion_seal; pinion_flange (front face z -1.000, r 0.045, centre y 0.340, 4 holes on r 0.032 at 45 deg + k*90 — matches what 40_driveline.py uses).\n- Per side: bearing retainer plate + 4 M10 bolts with nuts, axle shaft with hub flange (face |x| 0.780, r 0.078, pilot r 0.035 to 0.795), 5 pressed wheel studs to |x| 0.820 on r 0.057, brake disc (hat on the hub face, 7 mm hat wall, ring |x| 0.703..0.731, r 0.090..0.170, 36 vent slots, drilled, 10 hat cooling holes), arc-shaped 4-piston caliper (inboard face on 0.6674, centre z -1.340) with 2 M10 mounting bolts from the bracket inboard face, 4 M6 bridge bolts, 2 pads (backing + friction), 2 pad pins, 2 bleed nipples, crossover pipe with 2 fittings, wheelie-bar cross pin at (+/-0.345, 0.190, -1.290) with retaining clip.\n\nContext check: built once with `--only 50_rear_axle --with 60_rear_suspension,40_driveline,10_frame` into out/50_rear_axle/ctx.glb. No hardware-audit issue named any of my parts. Rear-suspension spacers, washers, coilover bearings and ARB saddles measured gap 0.0 on my plates; the driveline flange yoke measured gap 0.0 on the pinion flange. The only overlap above 0.3 mm was their brake banjo bolts threading 12 mm into my calipers, which is the intended blind bolt.",
+ "interface_deviations": [
+  "No PARTS.md coordinate was moved: LA, UA, SL, PA, ARB pad face y 0.243, wheelie pin, pinion flange face z -1.000, hub face 0.780, stud tips 0.820, caliper bracket face 0.6674 and cover flange face z -1.285 are all built to the stated numbers.",
+  "Caliper mounting bolt z is not given for the rear in PARTS.md ('2 x M10 as at the front'): I put them at z -1.330 (10 mm toward the axle from the caliper centre, mirroring the front's offset), y 0.300 and 0.360.",
+  "Rear caliper is arc-shaped and reaches y 0.235..0.427 including bridge legs; nipples and crossover pipe extend that to y 0.214..0.436 — beyond the bracket's y 0.280..0.380, inside the envelope.",
+  "Brake hose banjo point (+/-0.665, 0.380, -1.340) lies 2.4 mm inboard of the caliper inboard face (0.6674) at the bracket's top edge; I did not notch the bracket. In the context build the rear-suspension banjo seats on the caliper with gap 0.0 and 1.06 mm clear of the housing.",
+  "Vent is on the right tube only (x 0.500); drain plug bottom is at y 0.164; fill plug is flush with the fin tops at z -1.330."
+ ],
+ "tdx_issues_remaining": [
+  "None: last verify reported 0 errors and 0 warnings. No floating islands were reported even building alone."
+ ],
+ "not_done": [
+  "No hard brake lines, tee or line clips on the axle (PARTS.md gives hoses to rear suspension; the hose goes straight to each caliper).",
+  "No back brace or truss on the housing; 'reinforcement' is gusset fins, end sleeves and weld beads only.",
+  "No lettering or logo on the cover or calipers; no cast-skin surface noise on the third member.",
+  "Caliper pistons are not separate parts (they would be fully hidden); they show only as raised bosses on the outboard face.",
+  "Housing, tubes, flanges and third-member flange are solid, not hollow; bolts thread into solid material except where I cut through holes (clevises, ARB pad, bracket, end flange, retainer, cover flange, pinion flange, hub, disc).",
+  "Process slip: one verify run went through a same-named helper script another builder had written to the shared scratchpad, so it ran `build.py --only 30_front_brakes_steering` into that section's own out directory once. I touched no file of theirs and moved my helper to out/50_rear_axle/bv50.sh afterwards."
+ ],
+ "weakest": [
+  "Third member and pinion nose are shallow: only 100 mm between the housing face and the pinion flange, so it reads as a ribbed plate with a short snout rather than a deep 9-inch 'pumpkin'.",
+  "Axle tubes are still plain cylinders between the brackets, and the clevis plates are flat laser-cut blades with small fillet welds — no formed flanges, boxing or lightening beyond a few holes.",
+  "The housing uses a custom material (cast_axle_grey 0x5F646B, plus cast_weld_bead) that is not in the PARTS.md colour list, and brackets share that colour, so they do not stand out; the hub/hat area is a plain drum apart from the cooling holes."
+ ]
+}

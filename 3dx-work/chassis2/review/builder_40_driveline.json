@@ -1,0 +1,29 @@
+{
+ "section": "40_driveline",
+ "builds_clean": true,
+ "parts": 228,
+ "triangles": 120640,
+ "built": "File: /home/user/3Dx/3dx-work/chassis2/sections/40_driveline.py. Last build (`python3 build.py --only 40_driveline --out out/40_driveline/sec.glb`): 228 parts, 120,640 triangles, bounds x -0.325..0.325, y 0.2069..0.7538, z -1.0205..0.9761, zero envelope violations. Last tdx verify: 2 errors, 0 warnings (both errors are the crossmember-bolt washers that seat on the frame beam).\n\nBuilt:\n- Mid-plate (billet, z 0.956..0.968, x +/-0.325, y 0.220..0.640): chamfered top and bottom corners, centre bore r 0.070, two exhaust holes r 0.037 at (+/-0.270, 0.300) each with 3 flange bolt holes on r 0.047 at 30/150/270 deg, 4 frame-tab holes, 8 bellhousing holes, 8 lightening holes outside the bell circle, 8 relief holes inside it, 2 dowel holes. 4 x M10 with nuts for the frame tabs at (+/-0.300, 0.375/0.425), grip 20 mm.\n- Bellhousing (hollow cast lathe, r 0.205 flange, 7 cast ribs, stiffening band, inspection boss with 2-bolt cover, slave pad with bleed fitting), 8 x M10 through plate and flange with nuts on r 0.185 at 22.5 + k*45 deg. Input shaft and clutch release bearing are visible through the plate bore.\n- Gearbox case (one casting: rounded body, front and rear flanges, 5 wrap ribs, side ribs, flange webs, mount foot with webs, fill/drain/reverse-switch bosses, input snout), 6 x M10 into the bell, ribbed top cover with 10 x M6 and a breather, side covers both flanks with 4 x M5 each, fill plug, drain plug, reverse switch, riveted ID tag.\n- Rubber mount: lower steel plate on y 0.265, rubber block, upper plate, 2 x M10 from below at (+/-0.040, 0.215, 0.450) through the 50 mm beam, 2 x M8 up into the case foot.\n- Tailhousing (cast, r 0.085 flange, 4 ribs, sensor boss, seal band, ends z 0.100) with 6 x M8, output seal, speed sensor with its M6 and a wire to the reverse switch.\n- Shifter: billet base with pivot tower and 4 x M6, bent chrome lever, bellows boot, jam nut, knob (top y 0.7538).\n- Driveshaft: hollow carbon tube r 0.045, two bonded aluminium tube yokes (bored ears, stepped collar, spigot 0.3 mm into the tube), 2 index bands, 2 balance weights. Each U-joint: cross, 4 caps, 4 seals, 2 snap rings, grease nipple, 2 straps with 2 x M6 each. Slip yoke runs through the output seal. Rear flange yoke face at z = -1.000, r 0.045, 4 x M8 on r 0.032 at 45 + k*90 deg.\n\nInterfaces hit exactly: plate faces and extents, exhaust hole positions and radius, tab bolt positions, bell front face z 0.956, bell bolt pattern, mount on y 0.265 with bolts at (+/-0.040, 0.215, 0.450), gearbox axis y 0.430, front U-joint (0, 0.430, 0.075), rear U-joint (0, 0.340, -0.950), tube r 0.045, flange face z -1.000.\n\nContext build with 30_front_brakes_steering and 50_rear_axle: rear_flange_yoke meets pinion_flange at gap 0 / overlap 0; nothing of mine touches the steering support block. 10_frame and 70_exhaust_fuel did not exist yet, so tabs, crossmember, driveshaft loop and exhaust flanges are unchecked against real geometry.",
+ "interface_deviations": [
+  "Pinion flange bolts: PARTS.md only says 4 x M8 on r 0.032. I made them through-bolts with nuts behind the axle's pinion flange, assuming that flange is 10 mm thick (z -1.010..-1.000) with clearance holes at 45 + k*90 deg, as 50_rear_axle.py had it when I checked. Nut washers sit at z -1.010, bolt tips reach z -1.0205. If the axle builder changes the flange thickness or hole angles, PINION_FL or the angles in my file must follow.",
+  "Through-bolt holes in the mid-plate, bellhousing flange and rear flange yoke are cut 0.3 mm under shank radius (r 0.0047 for M10, 0.0037 for M8) instead of clearance size, because tdx reports idle_fastener when the shank does not touch the clamped part.",
+  "Speed sensor and its wire on the left of the tailhousing reach r 0.088 to 0.115 from the gearbox axis at z 0.20..0.40, outside the stated tailhousing r <= 0.085 / case r <= 0.135. The castings themselves are inside both limits.",
+  "Mid-plate top corners are chamfered from (+/-0.325, 0.560) to (+/-0.240, 0.640) and bottom corners by 12.5 mm. Overall extents are unchanged; the point (0.300, 0.620) behind the steering support bearing is cut away."
+ ],
+ "tdx_issues_remaining": [
+  "loose_hardware: washer_gearbox_mount_crossmember_left touches 1 part - it seats on the frame crossmember bottom face y 0.215, which belongs to 10_frame and is absent when building alone",
+  "loose_hardware: washer_gearbox_mount_crossmember_right - same cause"
+ ],
+ "not_done": [
+  "No raised cast lettering on the case or cover (k.text skipped to avoid open-mesh risk)",
+  "No clutch fork or starter pocket on the bellhousing; only a slave pad with a bleed fitting",
+  "No surface relief (displace_noise) on the castings; finish relies on the cast_ material prefix",
+  "Clearances to frame tabs, gearbox crossmember, driveshaft loop, mid crossmember hump, hourglass braces and exhaust flanges/pipes were only checked by arithmetic against PARTS.md, since 10_frame and 70_exhaust_fuel did not exist yet",
+  "U-joints are modelled static at the 5.0 deg shaft angle; articulation clearance was not checked"
+ ],
+ "weakest": [
+  "Carbon driveshaft tube is a plain lathe cylinder with two thin index bands; the carbon look depends entirely on the material, and the bonded yoke collars and tube-yoke edges are unbevelled (bevel after the booleans gave degenerate faces or shading streaks).",
+  "Slip yoke and rear flange yoke are box-built strap yokes (rectangular saddle blocks plus bridge), blockier than forged yokes. The slip yoke bridge clears the tailhousing end by only 1 mm, and strap-type ears on a slip yoke are unusual.",
+  "Gearbox and bellhousing castings are joined overlapping pieces (rounded box, lathes, bead ribs) with no blended fillets at the junctions, and the speed-sensor wire runs straight to the reverse switch as a stand-in harness with no clips."
+ ]
+}

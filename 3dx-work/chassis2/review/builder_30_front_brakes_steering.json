@@ -1,0 +1,36 @@
+{
+ "section": "30_front_brakes_steering",
+ "builds_clean": true,
+ "parts": 243,
+ "triangles": 158388,
+ "built": "File: /home/user/3Dx/3dx-work/chassis2/sections/30_front_brakes_steering.py (one side(sx) function called for +1/-1, plus the unsided rack, steering shaft and sway bar). Last from-scratch build: 243 parts, 158,388 triangles, bounds x -0.787..0.787, y 0.140..0.6475, z 0.9878..1.750, zero envelope violations.\n\nFront brakes (per side): disc as one solid, friction ring |x| 0.699..0.731, r 0.105..0.190, with 48 radial vent channels cut between the plates, 40 cross-drilled holes and 8 slots per face (real booleans). Aluminium hat on the hub face 0.780 (7 mm wall, 5 stud holes r 0.0065 on r 0.057, bore r 0.0355, 5 lightening holes, 10 barrel windows, scalloped flange) bolted to the disc with 10 x M6. Six-piston caliper behind the axle centred z 1.140: separate inboard and outboard halves split at x 0.715, 4 x M8 bridge bolts, pad window, bolted centre bridge bar (2 x M5), 6 pistons, 2 pads (backing plate + friction with wear groove, pin ears), 2 pad pins, anti-rattle plate, 2 bleed nipples with rubber caps, crossover pipe with 2 unions, piston bosses, machined pockets and raised lettering on the outboard face, 2 x M10 mounting bolts. Banjo fitting + banjo bolt, braided hose, hex bulkhead fitting and locknut at the frame tab.\n\nSteering: one-piece rack housing casting (stepped diameters, ribs, pinion tower at x 0.130 with cover ears and 2 x M5, preload plug boss), preload plug and locknut, pinion seal and splined input shaft. Per side: saddle block + cap + rubber sleeve with 2 x M8, bellows boot with two band clamps, inner tie rod (ball socket inside the boot, rolled thread), hex adjuster, two jam nuts, tie-rod end (housing, wrench flats, threaded shank), ball stud, boot, grease nipple, washer, slotted castle nut, cotter pin. Steering shaft: lower U-joint (pinch-bolted yoke, cross), two-diameter intermediate shaft with welded yokes, upper U-joint, stub shaft through a spherical insert in a two-bolt oval support bearing block (z 0.995..1.025, race, lock collar, 2 x M6).\n\nSway bar: one bent bar r 0.012 at y 0.330 z 1.710 with swaged, flattened, drilled ends at (+-0.500, 0.400, 1.400); per side bushing block against the rail bottom y 0.350, lower strap/cap, poly bushing, lock collar, 2 x M8 at z 1.710 +- 0.028; end link with two 5 mm-gap forks, threaded stud, hex adjuster, two jam nuts, 2 x M8.\n\nChecked once in context with the current 10_frame and 20_front_suspension files (--only 30 --with those, output under out/30_front_brakes_steering/ctx/): every interface listed in PARTS measured gap 0 (hat on hub, caliper on knuckle ear, tie-rod end boot/washer on the boss, saddle blocks on the subframe, sway blocks on the rail, bearing block on the pad, bulkhead fitting on the tab), none of my parts floated, and tdx raised no issue naming any of my parts.",
+ "interface_deviations": [
+  "No PARTS coordinate was moved; the items below are choices where PARTS was silent or where a neighbour's geometry forced a workaround.",
+  "Sway link lower end at (0.500, 0.262, 1.397): the current lower control arm tube top sits at about y 0.255-0.262 on the inboard side of the tab, i.e. at hole-centre height. To clear it I milled the lower fork cheeks flat 5.2 mm below the hole centre and fitted the M8 with a plain head inboard, nut outboard, no washers. In the context build, taken with the flat at 6.2 mm, the fork still overlapped the arm by 1.23 mm; the final 5.2 mm flat was not re-checked in context. A standard washer there was sunk 1.16 mm into the arm. This needs the arm tube lowered or thinned, or the tab hole raised, by the suspension/PARTS owner.",
+  "Steering support bearing: PARTS gives only the centre (0.300, 0.620, 1.010) and block z 0.995..1.025. The shaft passes through a spherical insert at about 31 degrees to z (axis direction 0.30, 0.42, -0.857) and ends 10 mm past the bearing centre, staying at z > 0.997, so it does not reach the frame pad or the mid-plate.",
+  "Pinion axis passes 12 mm behind the rack axis, through (0.130, 0.335, 1.428), direction (0, 0.64, -0.768). The pinion tower is slim (r 0.0165) and the saddle is 19 mm wide in x (0.1505..0.1695) so the tower clears the right saddle at x 0.160.",
+  "Tie-rod end ball centre chosen at y 0.300 (below the boss bottom face 0.323); the stud, washer and nut are on the boss faces as specified.",
+  "Sway bar end links have forked ends at both ends as PARTS specifies; there are no separate spherical rod ends, although the scope text mentions them.",
+  "Rack saddle blocks stand on y 0.300 with bolts at z 1.440 +- 0.036 as specified; the bolts go down through the cap and block (head seat y 0.365).",
+  "Inner tie-rod joint centre at |x| 0.290, r 0.019; it is part of the inner tie rod object and sits inside the bellows boot."
+ ],
+ "tdx_issues_remaining": [
+  "Last standalone verify: 6 errors, 0 warnings.",
+  "2 x floating: the steering island (72 parts) and the sway-bar island (41 parts). They are held by the frame subframe, rail, bearing pad and the knuckle/lower arm; neither floated in the context build.",
+  "4 x loose_hardware: washer_caliper_mount_0/1_left/right. The washers seat on the knuckle ear inboard face |x| 0.6434, which belongs to front suspension; resolved in the context build (gap 0.0 to steering_knuckle).",
+  "No buried_hardware, idle_fastener, open_mesh, inverted_normals, hidden or degenerate issues."
+ ],
+ "not_done": [
+  "No separate spherical rod ends on the sway links (forks only, per PARTS).",
+  "Bolt and pin holes are not cut through the clamped parts; shanks pass through solid material. Only the visible holes are real (disc drilling, hat holes and windows, clamp bores).",
+  "Caliper pistons have no bores; they sit 4 mm into the body and stand 3.5 mm proud.",
+  "No collision check against 40_driveline or 70_exhaust_fuel; only 10_frame and 20_front_suspension were loaded for context.",
+  "The last 1 mm change to the lower fork flat was verified standalone only, not re-run in context.",
+  "A shared scratchpad script was overwritten by another builder and I ran it once by mistake: it rebuilt and re-verified 70_exhaust_fuel into out/70_exhaust_fuel/ from that builder's current file. No source file was touched; my script now lives in out/30_front_brakes_steering/."
+ ],
+ "weakest": [
+  "Sway link lower joint: the fork sits against the lower arm tube with about 1 mm of overlap, and the bolt has a plain head and no washers there. It is a workaround for the arm geometry, not a clean joint.",
+  "Caliper inboard half and rack housing are still fairly plain: the inboard caliper face is a flat arc slab apart from the banjo and bolts, and the rack is a stepped lathe with ribs. The steering support shaft enters its bearing at about 31 degrees, which is more than a real spherical bearing would normally run.",
+  "Sway bar is a constant-radius tube with a simple box-swaged paddle end. The U-joint yokes are made of cylinders (round arms and bosses), not forged yoke shapes, and the hose has no strain reliefs or P-clips."
+ ]
+}
