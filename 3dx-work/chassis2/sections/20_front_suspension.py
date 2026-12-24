@@ -6,6 +6,9 @@ Interface numbers come from PARTS.md ("Frame <-> front suspension", "Front suspe
 import math
 import os
 
+import bpy
+import bmesh
+
 # ----------------------------------------------------------------------------- hard points (right side)
 LF = (0.405, 0.270, 1.470)      # lower arm front pivot
 LR = (0.405, 0.270, 1.130)      # lower arm rear pivot
@@ -33,6 +36,7 @@ BJ_BOSS_R = 0.022
 # knuckle / hub
 EAR_X0, EAR_X1 = 0.6434, 0.6634
 EAR_Y0, EAR_Y1, EAR_Z0, EAR_Z1 = 0.285, 0.375, 1.075, 1.245
+EAR_WEB_STEP = 0.003            # the web between ear and upright sits this far behind the caliper face
 BARREL_R, BARREL_X0, BARREL_X1 = 0.047, 0.634, 0.690
 HUB_FACE_X, HUB_FLANGE_R, HUB_FLANGE_T = 0.780, 0.078, 0.012
 PILOT_R, PILOT_X = 0.035, 0.795
@@ -44,6 +48,11 @@ CO_BODY_R = 0.025
 CO_SEAT_LO, CO_SEAT_HI = 0.114, 0.445
 SPRING_R, WIRE_R = 0.045, 0.0055
 CL_TAB_T = 0.006
+# piggyback reservoir (parallel to the damper, inboard-rear of it)
+RES_R, RES_LEN = 0.018, 0.090
+RES_OFF = 0.076                 # axis offset from the damper axis (lower perch r 0.054 + reservoir r + 4 mm)
+RES_T0 = 0.0700                 # canister starts here (t along the damper axis), bridge cup below it
+RES_DIR_X = 0.45                # inboard component of the offset direction (rear component = 1)
 
 
 def build(k):
@@ -129,6 +138,43 @@ def build(k):
 
     def vcross(a, b):
         return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+    def weld(ob, dist=2e-6):
+        """Merge coincident vertices and drop zero-area faces left behind by booleans (before bevelling)."""
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=dist)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+        return ob
+
+    def mirror_part(name, src):
+        """New part = `src` mirrored through the plane x = 0 (winding and custom normals flipped)."""
+        me0 = src.data
+        vs = [(-v.co.x, v.co.y, v.co.z) for v in me0.vertices]
+        fs, nrm, smooth_f = [], [], []
+        cn = [c.vector.copy() for c in me0.corner_normals]
+        for p in me0.polygons:
+            li = list(p.loop_indices)[::-1]
+            fs.append([me0.loops[i].vertex_index for i in li])
+            nrm += [(-cn[i].x, cn[i].y, cn[i].z) for i in li]
+            smooth_f.append(p.use_smooth)
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(vs, [], fs)
+        me.polygons.foreach_set("use_smooth", smooth_f)
+        me.polygons.foreach_set("material_index", [p.material_index for p in me0.polygons])
+        for m_ in me0.materials:
+            me.materials.append(m_)
+        me.update()
+        me.normals_split_custom_set(nrm)
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        ob["section"] = k.SECTION
+        k._objs.append((k.SECTION, ob))
+        return ob
 
     # ================================================================== one corner
     def corner(sx):
@@ -231,7 +277,7 @@ def build(k):
                 return AX_Z + fz * (z - AX_Z)
             piv = LF if fz > 0 else LR
             end = (LBJ[0] - 0.0265 * math.cos(a), LBJ[1], Z(AX_Z + 0.0265 * math.sin(a)))
-            pts = [(piv[0] + 0.0162, piv[1], piv[2]), (0.440, 0.270, Z(1.470)), (0.462, 0.2615, Z(1.448)),
+            pts = [(piv[0] + 0.0162, piv[1], piv[2]), (0.440, 0.270, Z(1.470)), (0.466, 0.2480, Z(1.447)),
                    (0.500, 0.2398, Z(1.3966)), (0.578, 0.2025, Z(1.352)), end]
             lo.append(k.tube(tmp("leg"), [P(p) for p in pts], ARM_R, M["arm"], seg=24))
             lo.append(bead(P((piv[0] + 0.0195, piv[1], piv[2])), (sx, 0, 0), ARM_R + 0.0008, M["steel"]))
@@ -299,51 +345,73 @@ def build(k):
         ball_joint("upper", UBJ, -1)
 
         # ============================================================== KNUCKLE (one billet part)
-        yl0, yl1 = LBJ[1] + BJ_BOSS_S0, LBJ[1] + BJ_BOSS_S1          # lower boss 0.232 .. 0.258
-        yu0, yu1 = UBJ[1] - BJ_BOSS_S1, UBJ[1] - BJ_BOSS_S0          # upper boss 0.442 .. 0.468
-        kn = prism(tmp("kn"), [(0.625, yl0), (0.668, yl0), (0.690, 0.262), (0.690, 0.405), (0.672, yu1), (0.625, yu1),
-                               (0.625, yu0), (0.646, yu0), (0.655, 0.405), (0.655, 0.268), (0.646, yl1), (0.625, yl1)],
-                   AX_Z - 0.022, AX_Z + 0.022, XY, M["billet"])
+        # The right knuckle is modelled (booleans + bevel); the left one is an exact mirror image of the
+        # finished right mesh (same triangles, winding and normals flipped) so both sides are identical.
+        def PR(p):
+            return p
 
-        def U(ob):
-            k.boolean(kn, ob, "UNION")
+        def XYR(u, v, w):
+            return (u, v, w)
 
-        def C(ob):
-            k.boolean(kn, ob, "DIFFERENCE")
-        U(k.cyl(tmp("b"), P((0.625, yl0, AX_Z)), P((0.625, yl1, AX_Z)), BJ_BOSS_R, M["billet"], seg=48))
-        U(k.cyl(tmp("b"), P((0.625, yu0, AX_Z)), P((0.625, yu1, AX_Z)), BJ_BOSS_R, M["billet"], seg=48))
-        U(k.cyl(tmp("b"), P((BARREL_X0, HUB_Y, HUB_Z)), P((BARREL_X1, HUB_Y, HUB_Z)), BARREL_R, M["billet"], seg=64))
-        U(prism(tmp("web"), [(AX_Z - 0.024, 0.262), (AX_Z + 0.024, 0.262), (AX_Z + 0.054, 0.303), (AX_Z + 0.054, 0.357),
-                             (AX_Z + 0.024, 0.420), (AX_Z - 0.024, 0.420), (AX_Z - 0.054, 0.357), (AX_Z - 0.054, 0.303)],
-                0.655, 0.686, ZY, M["billet"]))
-        # caliper ear: outboard face on the plane |x| = 0.6634, 20 mm thick
-        U(prism(tmp("ear"), rrect(EAR_Z0, EAR_Z1, EAR_Y0, EAR_Y1, 0.010), EAR_X0, EAR_X1, ZY, M["billet"]))
-        U(prism(tmp("earweb"), [(1.225, 0.290), (1.278, 0.290), (1.278, 0.370), (1.225, 0.370)], EAR_X0, EAR_X1, ZY, M["billet"]))
-        U(prism(tmp("earrib"), [(0.6436, 1.172), (0.6436, 1.264), (0.6345, 1.264), (0.6345, 1.246)], 0.322, 0.338, XZ, M["billet"]))
-        # steering arm to the tie-rod boss
-        arm_poly = hull2d([(0.650, 1.330), (0.684, 1.330), (0.684, 1.352)] + arc(TRE[0], TRE[2], 0.0135, 0, 360, 28))
-        U(prism(tmp("sarm"), arm_poly, 0.325, 0.345, XZ, M["billet"]))
-        U(k.cyl(tmp("b"), P((TRE[0], 0.323, TRE[2])), P((TRE[0], 0.347, TRE[2])), 0.016, M["billet"], seg=48))
-        # machined pockets on both faces of the upper neck
-        pk = [(0.661, 0.387), (0.685, 0.387), (0.672, 0.438), (0.653, 0.438)]
-        C(prism(tmp("pk"), pk, AX_Z + 0.017, AX_Z + 0.030, XY, M["billet"]))
-        C(prism(tmp("pk"), pk, AX_Z - 0.030, AX_Z - 0.017, XY, M["billet"]))
-        # machined pocket on the ear's inboard face, clear of the caliper bolt seats
-        C(prism(tmp("pk"), rrect(1.086, 1.130, 0.297, 0.363, 0.007), EAR_X0 - 0.002, EAR_X0 + 0.006, ZY, M["billet"]))
-        # holes: ball joint tapers, tie-rod bore, caliper bolt holes
-        for c, dy in ((LBJ, 1), (UBJ, -1)):
-            def tr(s):
-                return 0.0095 - (s - BJ_BOSS_S0) * (0.0015 / (BJ_BOSS_S1 - BJ_BOSS_S0)) - 0.0003
-            C(k.cyl(tmp("h"), P((c[0], c[1] + dy * (BJ_BOSS_S0 - 0.004), c[2])), P((c[0], c[1] + dy * (BJ_BOSS_S1 + 0.004), c[2])),
-                    tr(BJ_BOSS_S0 - 0.004), M["billet"], r2=tr(BJ_BOSS_S1 + 0.004), seg=32))
-        C(k.cyl(tmp("h"), P((TRE[0], 0.318, TRE[2])), P((TRE[0], 0.352, TRE[2])), 0.008, M["billet"], seg=32))
-        C(k.cyl(tmp("h"), P((0.651, 0.320, 1.386)), P((0.651, 0.350, 1.386)), 0.0055, M["billet"], seg=24))
-        for y in (0.300, 0.360):
-            C(k.cyl(tmp("h"), P((EAR_X0 - 0.004, y, 1.150)), P((EAR_X1 + 0.004, y, 1.150)), 0.0055, M["billet"], seg=24))
-        k.bevel(kn, 0.0012, 2, 30)
-        kn.name = f"steering_knuckle_{side}"
-        kn.data.name = kn.name
-        k.smooth(kn)
+        def ZYR(u, v, w):
+            return (w, v, u)
+
+        def XZR(u, v, w):
+            return (u, w, v)
+
+        def knuckle_right():
+            yl0, yl1 = LBJ[1] + BJ_BOSS_S0, LBJ[1] + BJ_BOSS_S1          # lower boss 0.232 .. 0.258
+            yu0, yu1 = UBJ[1] - BJ_BOSS_S1, UBJ[1] - BJ_BOSS_S0          # upper boss 0.442 .. 0.468
+            kn = prism(tmp("kn"), [(0.625, yl0), (0.668, yl0), (0.690, 0.262), (0.690, 0.405), (0.672, yu1), (0.625, yu1),
+                                   (0.625, yu0), (0.646, yu0), (0.655, 0.405), (0.655, 0.268), (0.646, yl1), (0.625, yl1)],
+                       AX_Z - 0.022, AX_Z + 0.022, XYR, M["billet"])
+
+            def U(ob):
+                k.boolean(kn, ob, "UNION")
+
+            def C(ob):
+                k.boolean(kn, ob, "DIFFERENCE")
+            U(k.cyl(tmp("b"), PR((0.625, yl0, AX_Z)), PR((0.625, yl1, AX_Z)), BJ_BOSS_R, M["billet"], seg=48))
+            U(k.cyl(tmp("b"), PR((0.625, yu0, AX_Z)), PR((0.625, yu1, AX_Z)), BJ_BOSS_R, M["billet"], seg=48))
+            U(k.cyl(tmp("b"), PR((BARREL_X0, HUB_Y, HUB_Z)), PR((BARREL_X1, HUB_Y, HUB_Z)), BARREL_R, M["billet"], seg=64))
+            U(prism(tmp("web"), [(AX_Z - 0.024, 0.262), (AX_Z + 0.024, 0.262), (AX_Z + 0.054, 0.303), (AX_Z + 0.054, 0.357),
+                                 (AX_Z + 0.024, 0.420), (AX_Z - 0.024, 0.420), (AX_Z - 0.054, 0.357), (AX_Z - 0.054, 0.303)],
+                    0.655, 0.686, ZYR, M["billet"]))
+            # caliper ear: outboard face on the plane |x| = 0.6634, 20 mm thick
+            U(prism(tmp("ear"), rrect(EAR_Z0, EAR_Z1, EAR_Y0, EAR_Y1, 0.010), EAR_X0, EAR_X1, ZYR, M["billet"]))
+            U(prism(tmp("earweb"), [(1.225, 0.290), (1.278, 0.290), (1.278, 0.370), (1.225, 0.370)], EAR_X0, EAR_X1 - EAR_WEB_STEP, ZYR, M["billet"]))
+            U(prism(tmp("earrib"), [(0.6436, 1.172), (0.6436, 1.264), (0.6345, 1.264), (0.6345, 1.246)], 0.322, 0.338, XZR, M["billet"]))
+            # steering arm to the tie-rod boss
+            arm_poly = hull2d([(0.650, 1.330), (0.684, 1.330), (0.684, 1.352)] + arc(TRE[0], TRE[2], 0.0135, 0, 360, 28))
+            U(prism(tmp("sarm"), arm_poly, 0.325, 0.345, XZR, M["billet"]))
+            U(k.cyl(tmp("b"), PR((TRE[0], 0.323, TRE[2])), PR((TRE[0], 0.347, TRE[2])), 0.016, M["billet"], seg=48))
+            # machined pockets on both faces of the upper neck
+            pk = [(0.661, 0.387), (0.685, 0.387), (0.672, 0.438), (0.653, 0.438)]
+            C(prism(tmp("pk"), pk, AX_Z + 0.017, AX_Z + 0.030, XYR, M["billet"]))
+            C(prism(tmp("pk"), pk, AX_Z - 0.030, AX_Z - 0.017, XYR, M["billet"]))
+            # machined pocket on the ear's inboard face, clear of the caliper bolt seats
+            C(prism(tmp("pk"), rrect(1.086, 1.130, 0.297, 0.363, 0.007), EAR_X0 - 0.002, EAR_X0 + 0.006, ZYR, M["billet"]))
+            # holes: ball joint tapers, tie-rod bore, caliper bolt holes
+            for c, dy in ((LBJ, 1), (UBJ, -1)):
+                def tr(s):
+                    return 0.0095 - (s - BJ_BOSS_S0) * (0.0015 / (BJ_BOSS_S1 - BJ_BOSS_S0)) - 0.0003
+                C(k.cyl(tmp("h"), PR((c[0], c[1] + dy * (BJ_BOSS_S0 - 0.004), c[2])), PR((c[0], c[1] + dy * (BJ_BOSS_S1 + 0.004), c[2])),
+                        tr(BJ_BOSS_S0 - 0.004), M["billet"], r2=tr(BJ_BOSS_S1 + 0.004), seg=32))
+            C(k.cyl(tmp("h"), PR((TRE[0], 0.318, TRE[2])), PR((TRE[0], 0.352, TRE[2])), 0.008, M["billet"], seg=32))
+            C(k.cyl(tmp("h"), PR((0.651, 0.320, 1.386)), PR((0.651, 0.350, 1.386)), 0.0055, M["billet"], seg=24))
+            for y in (0.300, 0.360):
+                C(k.cyl(tmp("h"), PR((EAR_X0 - 0.004, y, 1.150)), PR((EAR_X1 + 0.004, y, 1.150)), 0.0055, M["billet"], seg=24))
+            weld(kn)
+            k.bevel(kn, 0.0012, 2, 30)
+            kn.name = "steering_knuckle_right"
+            kn.data.name = kn.name
+            k.smooth(kn)
+            return kn
+
+        if sx > 0:
+            knuckle_right()
+        else:
+            mirror_part("steering_knuckle_left", bpy.data.objects["steering_knuckle_right"])
 
         # inner bearing cover bolted to the flat inboard face of the bearing barrel
         cov = lat(tmp("cov"), [(0, 0), (0.0435, 0), (0.0435, 0.005), (0.0300, 0.005), (0.0262, 0.0085),
@@ -371,6 +439,8 @@ def build(k):
                                    (PILOT_R, ff), (PILOT_R, PILOT_X - x0 - 0.001), (PILOT_R - 0.001, PILOT_X - x0),
                                    (0.0245, PILOT_X - x0), (0.0245, PILOT_X - x0 - 0.0045), (0, PILOT_X - x0 - 0.0045)],
                       P((x0, HUB_Y, HUB_Z)), (sx, 0, 0), M["steel"], 72)
+        # bevel before drilling: the short edges the stud holes leave on the flange would clamp the bevel to nothing
+        k.bevel(hub, 0.0006, 2, 30)
         studs = []
         for i in range(5):
             an = math.radians(90 + 72 * i)
@@ -378,7 +448,6 @@ def build(k):
         for y, z in studs:
             k.boolean(hub, k.cyl(tmp("h"), P((HUB_FACE_X - HUB_FLANGE_T - 0.004, y, z)), P((HUB_FACE_X + 0.004, y, z)),
                                  0.0058, M["steel"], seg=24))
-        k.bevel(hub, 0.0006, 2, 30)
         hub.name = f"wheel_hub_{side}"
         hub.data.name = hub.name
         k.smooth(hub)
@@ -410,7 +479,37 @@ def build(k):
                    thread_profile(0.0600, 0.3040, CO_BODY_R, 0.0264, 0.0035) + [(CO_BODY_R, 0.3250), (0, 0.3250)],
                    A, u, M["shock"], 40, 0)
         eye = lat(tmp("coe"), eye_prof, A, (0, 0, 1), M["shock"], 40, 0.0008)
-        k.join(f"coilover_body_{side}", [body, eye])
+        # piggyback reservoir on the inboard-rear side: bridge (collar + web + cup) is part of the body casting
+        draw = (-sx * RES_DIR_X, 0.0, -1.0)
+        dd = sum(draw[i] * u[i] for i in range(3))
+        dres = vnorm((draw[0] - dd * u[0], draw[1] - dd * u[1], draw[2] - dd * u[2]))
+        wres = vcross(u, dres)
+        RA = vadd(A, dres, RES_OFF)                                 # reservoir axis passes through RA along u
+
+        def RW(a, b, t):                                            # (along dres, along wres, along u)
+            return vadd(vadd(at(t), dres, a), wres, b)
+        collar = lat(tmp("rcol"), [(0, 0.0465), (0.0300, 0.0465), (0.0310, 0.0475), (0.0310, 0.0750), (0.0300, 0.0760),
+                                   (0, 0.0760)], A, u, M["shock"], 40, 0.0006)
+        cup = lat(tmp("rcup"), [(0, RES_T0 - 0.0235), (RES_R + 0.0025, RES_T0 - 0.0235), (RES_R + 0.0025, RES_T0 + 0.0005),
+                                (0, RES_T0 + 0.0005)], RA, u, M["shock"], 40, 0.0008)
+        web = prism(tmp("rweb"), [(0.020, -0.0125), (RES_OFF - 0.010, -0.0105), (RES_OFF - 0.010, 0.0105), (0.020, 0.0125)],
+                    0.0495, RES_T0, RW, M["shock"])
+        k.bevel(web, 0.0010, 2, 30)
+        rib = prism(tmp("rrib"), [(0.024, -0.0030), (RES_OFF - RES_R - 0.0010, -0.0030), (RES_OFF - RES_R - 0.0010, 0.0030), (0.024, 0.0030)],
+                    RES_T0 - 0.0020, RES_T0 + 0.0065, RW, M["shock"])
+        k.join(f"coilover_body_{side}", [body, eye, collar, web, rib, cup])
+        t1 = RES_T0 + RES_LEN
+        lat(f"coilover_reservoir_{side}",
+            [(0, RES_T0), (RES_R, RES_T0), (RES_R, RES_T0 + 0.0100), (RES_R - 0.0008, RES_T0 + 0.0108),
+             (RES_R - 0.0008, RES_T0 + 0.0128), (RES_R, RES_T0 + 0.0136), (RES_R, t1 - 0.0136), (RES_R - 0.0008, t1 - 0.0128),
+             (RES_R - 0.0008, t1 - 0.0108), (RES_R, t1 - 0.0100), (RES_R, t1), (0, t1)], RA, u, M["shock"], 40, 0.0005)
+        lat(f"coilover_reservoir_cap_{side}",
+            [(0, t1 - 0.0005), (RES_R + 0.0010, t1 - 0.0005), (RES_R + 0.0010, t1 + 0.0050), (RES_R - 0.0015, t1 + 0.0075),
+             (0.0050, t1 + 0.0075), (0.0050, t1 + 0.0095), (0.0030, t1 + 0.0100), (0.0030, t1 + 0.0150),
+             (0.0024, t1 + 0.0156), (0, t1 + 0.0156)], RA, u, M["billet"], 40, 0.0004)
+        lat(f"coilover_compression_knob_{side}",
+            [(0, -0.0006), (0.0050, -0.0006), (0.0050, 0.0020), (0.0090, 0.0020), (0.0090, 0.0060), (0.0078, 0.0072),
+             (0, 0.0072)], vadd(RA, u, RES_T0 - 0.0235), (-u[0], -u[1], -u[2]), M["ano"], 14, 0)
 
         def notched(name, prof, material, r_notch, n=8, rn=0.0045):
             ob = k.lathe(tmp("nr"), prof, A, u, material, 48)

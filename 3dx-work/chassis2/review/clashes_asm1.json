@@ -1,0 +1,42 @@
+[
+ {
+  "depth_mm": 6.3,
+  "a": "10:back_half_cage_weldment",
+  "b": "60:rear_shock_reservoir_left"
+ },
+ {
+  "depth_mm": 6.2,
+  "a": "10:back_half_cage_weldment",
+  "b": "60:rear_shock_reservoir_right"
+ },
+ {
+  "depth_mm": 5.9,
+  "a": "60:rear_brake_hose_left",
+  "b": "10:rear_bump_stop_left"
+ },
+ {
+  "depth_mm": 5.7,
+  "a": "60:rear_brake_hose_right",
+  "b": "10:rear_bump_stop_right"
+ },
+ {
+  "depth_mm": 2.0,
+  "a": "10:back_half_cage_weldment",
+  "b": "60:rear_reservoir_clamp_upper_front_cap_right"
+ },
+ {
+  "depth_mm": 2.0,
+  "a": "10:back_half_cage_weldment",
+  "b": "60:rear_reservoir_clamp_upper_front_cap_left"
+ },
+ {
+  "depth_mm": 2.0,
+  "a": "10:back_half_cage_weldment",
+  "b": "60:rear_reservoir_clamp_upper_body_right"
+ },
+ {
+  "depth_mm": 2.0,
+  "a": "10:back_half_cage_weldment",
+  "b": "60:rear_reservoir_clamp_upper_body_left"
+ }
+]

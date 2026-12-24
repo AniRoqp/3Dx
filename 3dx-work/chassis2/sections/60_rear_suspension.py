@@ -44,7 +44,9 @@ SPRING_R, SPRING_WIRE = 0.045, 0.006
 SPRING_T0, SPRING_T1 = 0.100, 0.400       # along the damper axis from SL
 BODY_R = 0.025
 ARB_R = 0.012
-RES_R, RES_HALF = 0.0205, 0.085
+RES_R, RES_HALF = 0.0205, 0.050        # short canister: top cap ends at y 0.850, under the cage gusset/rear stay
+RES_CLAMP_OFF = 0.024                 # clamp centres along the canister axis (+/-)
+ARB_BRACKET_T = 0.010             # thickness of the axle drop bracket (top face y 0.253)
 HOSE_R = 0.0048
 BRAKE_HOSE_R = 0.0042
 
@@ -338,14 +340,16 @@ def build(k):
         la, lb = mx(HOOP_LEG_A, sx), mx(HOOP_LEG_B, sx)
         d = unit(sub(lb, la))
         rc = mx(RES_C, sx)
-        body = k.lathe(f"_res_body_{s}", [(0, -0.072), (RES_R, -0.072), (RES_R, 0.072), (0, 0.072)], rc, d, shock_blue, 48)
-        capb = k.lathe(f"_res_capb_{s}", [(0, -RES_HALF), (0.0185, -RES_HALF), (0.0215, -0.082), (0.0215, -0.0765), (0.0205, -0.0755),
-                                          (0.0205, -0.0740), (0.0215, -0.0730), (0.0215, -0.0700), (0, -0.0700)], rc, d, billet, 48)
-        capt = k.lathe(f"_res_capt_{s}", [(0, 0.0700), (0.0215, 0.0700), (0.0215, 0.0730), (0.0205, 0.0740), (0.0205, 0.0755),
-                                          (0.0215, 0.0765), (0.0215, 0.082), (0.0185, RES_HALF), (0, RES_HALF)], rc, d, billet, 48)
+        body = k.lathe(f"_res_body_{s}", [(0, -(RES_HALF - 0.013)), (RES_R, -(RES_HALF - 0.013)), (RES_R, RES_HALF - 0.013), (0, RES_HALF - 0.013)], rc, d, shock_blue, 48)
+        capb = k.lathe(f"_res_capb_{s}", [(0, -RES_HALF), (0.0185, -RES_HALF), (0.0215, -RES_HALF + 0.003), (0.0215, -RES_HALF + 0.0085),
+                                          (0.0205, -RES_HALF + 0.0095), (0.0205, -RES_HALF + 0.011), (0.0215, -RES_HALF + 0.012),
+                                          (0.0215, -RES_HALF + 0.015), (0, -RES_HALF + 0.015)], rc, d, billet, 48)
+        capt = k.lathe(f"_res_capt_{s}", [(0, RES_HALF - 0.015), (0.0215, RES_HALF - 0.015), (0.0215, RES_HALF - 0.012), (0.0205, RES_HALF - 0.011),
+                                          (0.0205, RES_HALF - 0.0095), (0.0215, RES_HALF - 0.0085), (0.0215, RES_HALF - 0.003),
+                                          (0.0185, RES_HALF), (0, RES_HALF)], rc, d, billet, 48)
         valve = k.lathe(f"_res_valve_{s}", [(0, RES_HALF - 0.001), (0.0045, RES_HALF - 0.001), (0.0045, RES_HALF + 0.002),
-                                            (0.0030, RES_HALF + 0.003), (0.0030, RES_HALF + 0.0085), (0.0022, RES_HALF + 0.0095),
-                                            (0, RES_HALF + 0.0095)], rc, d, chrome, 12)
+                                            (0.0030, RES_HALF + 0.003), (0.0030, RES_HALF + 0.0042), (0.0022, RES_HALF + 0.0050),
+                                            (0, RES_HALF + 0.0050)], rc, d, chrome, 12)
         bands = [k.lathe(f"_res_band{i}_{s}", [(RES_R - 0.001, t0 - 0.0012), (RES_R + 0.0006, t0 - 0.0006), (RES_R + 0.0006, t0 + 0.0006),
                                                (RES_R - 0.001, t0 + 0.0012)], rc, d, shock_blue, 48) for i, t0 in enumerate((-0.012, 0.0, 0.012))]
         k.smooth(k.join(f"rear_shock_reservoir_{s}", [body, capb, capt, valve] + bands))
@@ -360,14 +364,14 @@ def build(k):
         h1 = along(pc, rear, 0.082)
         hend = along(rb, dn, 0.0255)
         hpre = along(rb, dn, 0.040)
-        mid = [(0.5720, 0.7780, -1.4020), (0.5400, 0.7200, -1.4420), (0.4850, 0.6760, -1.4620), (0.4370, 0.6530, -1.4670),
-               (0.4060, 0.6570, -1.4655)]
+        mid = [(0.5720, 0.7780, -1.4020), (0.5480, 0.7300, -1.4450), (0.5000, 0.6900, -1.4660), (0.4480, 0.6680, -1.4680),
+               (0.4100, 0.6760, -1.4660)]
         k.tube(f"rear_reservoir_hose_{s}", [h0, h1] + [mx(p, sx) for p in mid] + [hpre, hend], HOSE_R, braid, seg=16)
         k.smooth(k.cyl(f"rear_reservoir_hose_sleeve_shock_{s}", along(pc, rear, 0.0595), along(pc, rear, 0.0740), HOSE_R + 0.0010, rubber, seg=24))
         k.smooth(k.cyl(f"rear_reservoir_hose_sleeve_res_{s}", along(rb, dn, 0.0270), along(rb, dn, 0.0400), HOSE_R + 0.0010, rubber, seg=24))
 
         # ---- two three-piece billet clamps: reservoir <-> hoop leg
-        for tag, off in (("lower", -0.045), ("upper", 0.045)):
+        for tag, off in (("lower", -RES_CLAMP_OFF), ("upper", RES_CLAMP_OFF)):
             cr = along(rc, d, off)                                    # reservoir axis point
             tl = (cr[1] - la[1]) / d[1]
             cl = along(la, d, tl)                                     # leg axis point at the same height
@@ -451,7 +455,8 @@ def build(k):
                                                    (0.0170, 0.018), (0.0205, 0.018), (0.0205, 0.021), (0.0195, 0.022), (0.0117, 0.022)],
                          c, X, poly, 48))
         for tag, dz in (("rear", -0.024), ("front", 0.024)):
-            k.fasten(f"rear_arb_block_{tag}_{s}", (bx, cap_bot, ARB_Z + dz), (0, 1, 0), 0.008, ARB_BRACKET_Y - cap_bot, nut=False, thread=0.010)
+            # through cap, saddle and the axle drop bracket; washer + nut on the bracket top face
+            k.fasten(f"rear_arb_block_{tag}_{s}", (bx, cap_bot, ARB_Z + dz), (0, 1, 0), 0.008, ARB_BRACKET_Y + ARB_BRACKET_T - cap_bot)
         # lateral lock collar inboard of the bushing
         ring = k.lathe(f"_arb_collar_ring_{s}", [(0.0118, 0.0), (0.0180, 0.0), (0.0190, 0.001), (0.0190, 0.009), (0.0180, 0.010), (0.0118, 0.010)],
                        (bx - sx * 0.022, ARB_Y, ARB_Z), (-sx, 0, 0), steel, 40)
@@ -516,9 +521,13 @@ def build(k):
         fer = k.lathe(f"_bh_end_fer_{s}", [(0, 0.0160), (0.0050, 0.0160), (0.0064, 0.0185), (0.0064, 0.0225), (0.0056, 0.0230), (0.0056, 0.0245),
                                            (0.0064, 0.0250), (0.0064, 0.0310), (0.0054, 0.0320), (0, 0.0320)], tab, RZ, steel, 24)
         k.smooth(k.join(f"rear_brake_hose_end_{s}", [swv, fer]))
-        mid = [(0.6300, 0.4300, -1.2450), (0.5850, 0.4550, -1.2080), (0.5200, 0.4800, -1.1880), (0.4400, 0.5000, -1.1820),
-               (0.3900, 0.5100, -1.1810), (0.3590, 0.5270, -1.1760), (0.3500, 0.5440, -1.1640)]
-        pts = [along(bc, sdir, 0.034), along(bc, sdir, 0.060)] + [mx(p, sx) for p in mid] + [(tab[0], tab[1], tab[2] - 0.0420), (tab[0], tab[1], tab[2] - 0.0305)]
+        # route: forward from the banjo, under the rail IN FRONT of the frame's bump stop (stop: |x| 0.378..0.422,
+        # y 0.478..0.527, z -1.222..-1.178), then a drip loop inboard of the rail up to the bulkhead fitting,
+        # which the hose leaves straight for 35 mm before it turns down.
+        mid = [(0.6050, 0.4400, -1.2420), (0.5350, 0.4520, -1.2050), (0.4650, 0.4580, -1.1750), (0.4000, 0.4590, -1.1560),
+               (0.3620, 0.4700, -1.1740), (0.3530, 0.4890, -1.2000), (0.3500, 0.5150, -1.2150), (0.3500, 0.5410, -1.2050),
+               (0.3500, 0.5500, -1.1850)]
+        pts = [along(bc, sdir, 0.034), along(bc, sdir, 0.060)] + [mx(p, sx) for p in mid] + [(tab[0], tab[1], tab[2] - 0.0450), (tab[0], tab[1], tab[2] - 0.0305)]
         k.tube(f"rear_brake_hose_{s}", pts, BRAKE_HOSE_R, braid, seg=16)
         k.smooth(k.cyl(f"rear_brake_hose_sleeve_caliper_{s}", along(bc, sdir, 0.0350), along(bc, sdir, 0.0500), BRAKE_HOSE_R + 0.0010, rubber, seg=24))
         k.smooth(k.cyl(f"rear_brake_hose_sleeve_frame_{s}", (tab[0], tab[1], tab[2] - 0.0315), (tab[0], tab[1], tab[2] - 0.0440), BRAKE_HOSE_R + 0.0010, rubber, seg=24))

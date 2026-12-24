@@ -1,0 +1,431 @@
+{
+ "findings": [
+  {
+   "section": "70_exhaust_fuel",
+   "part": "exhaust_mid_pipe_left / exhaust_mid_pipe_right / exhaust_muffler_left / exhaust_muffler_right",
+   "severity": "major",
+   "what": "refs/plan.png, caption 'Custom exhaust routing': the drawing shows the two pipes leaving the front at the rail inner faces, sweeping inward in S-bends behind the gearbox crossmember and running close beside the driveshaft, with the two mufflers flanking the driveshaft near the centreline. In the model (bottom view) both pipes run dead straight and parallel at |x| about 0.26 for the whole length, and the mufflers sit out near the rails with a wide gap to the shaft. The exhaust exists and is recognisable, but the routing that the caption names is not reproduced. This follows the PARTS.md route (|x| 0.255-0.270), so it is a likeness miss rather than a build error.",
+   "fix": "Add an inward S-bend to each mid pipe between z 0.30 and z 0.00 so the centreline moves from |x| 0.26 to about |x| 0.15, put the mufflers at |x| about 0.15 for z -0.14 to -0.56 (clear of the driveshaft r 0.045 and the loop at z -0.25, below the hourglass braces at y 0.40), then S-bend back out to the turn-out at (0.360, 0.215, -0.940). Move the hanger rods to suit; needs the PARTS.md route line updated."
+  },
+  {
+   "section": "10_frame",
+   "part": "chassis_frame_weldment",
+   "severity": "major",
+   "what": "refs/plan.png proportion: in the drawing the rail outer faces span about 0.75 of the hub-to-hub width (wheels sit close to the rails, short visible arms). In the model the rails span 0.94 m of 1.64 m in the middle (0.57) and 0.78 m at the front horns (0.48), so in plan the frame reads narrow with long arms and axle tubes sticking out. Note refs/front_view.png shows a narrower frame (about 0.45), so the drawings disagree with each other; the mismatch is against the plan and the iso only. Wheelbase to width (2.50 / 1.64 = 1.52 against about 1.59 in the plan) and the outward kink behind the front suspension do match.",
+   "fix": "If the plan view is the priority, widen the middle run of the rails from |x| 0.44 to about 0.52 centreline between z 0.55 and z -0.65 (kick-up and rear left as they are so the 4-link, coilover and cell interfaces keep their numbers), and move the hourglass brace roots, hanger tabs and LFp clevises with it. Otherwise leave it and record the deviation."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_track_bar_tube",
+   "severity": "minor",
+   "what": "refs/rear_3q.png caption 'Diagonal track bar (panhard rod)': the bar exists, has rod ends at both ends and is where the drawing shows it (behind the diff cover), but it rises only 55 mm over 775 mm (about 4 degrees, PA y 0.415 to PF y 0.470), so in the rear view it reads as a horizontal bar, not the clearly diagonal bar of the drawing.",
+   "fix": "Lower the axle-end clevis PA to about y 0.36 and raise the frame-end clevis PF to about y 0.50 (shorter drop bracket under the kicked-up rail) to give roughly 10 degrees of slope; both sections (50_rear_axle bracket, 10_frame clevis) must move their brackets to match."
+  },
+  {
+   "section": "20_front_suspension",
+   "part": "coilover_body_left / coilover_body_right (and coilover_spring_*)",
+   "severity": "minor",
+   "what": "refs/front_view.png: the front coilovers lean inward at the top by about 18 degrees and reach tall shock towers. In the model they lean about 8 degrees (CT x 0.475, CL x 0.550), so the front elevation reads more upright than the drawing.",
+   "fix": "Move the lower mount outboard on the lower arm to about x 0.585 and the tower top mount inboard to about x 0.445 (frame tower CT changes with it) for about 15 degrees of lean; check the upper-arm U still clears the spring."
+  },
+  {
+   "section": "30_front_brakes_steering",
+   "part": "sway_bar",
+   "severity": "minor",
+   "what": "refs/front_view.png shows the steering rack with its boots as the dominant horizontal feature across the front. In the model's front elevation the sway bar cross run (y 0.330, z 1.710) lies exactly in front of the rack axis (y 0.335) and hides it, and it is finished in the same purple as the control arms, so the front view reads as one purple bar and the rack only appears from above or in iso.",
+   "fix": "Finish the sway bar in brushed_steel or cast_frame_black instead of brushed_arm_purple, and drop its cross run to about y 0.300 (still above y 0.14) or raise it under the horn at the bushing blocks, so the rack housing and boots are visible in the front elevation."
+  },
+  {
+   "section": "70_exhaust_fuel",
+   "part": "exhaust_tip_left / exhaust_tip_right",
+   "severity": "minor",
+   "what": "The heat-tinted turn-out tips are a solid saturated purple that is nearly the same colour as the 4-link bars beside them. In the plan view (bottom) and the iso they read as two extra purple suspension parts next to the lower links, which the drawing does not show (its tailpipes are plain metal).",
+   "fix": "Keep the tip in brushed_exhaust_titanium and limit brushed_heat_tint to a narrow band (10-15 mm) at the weld, or blend the tint to a blue/gold tone that is clearly different from brushed_arm_purple."
+  },
+  {
+   "section": "10_frame",
+   "part": "chassis_frame_weldment (parachute mount) / parachute_pin_sleeve",
+   "severity": "minor",
+   "what": "refs/rear_view.png caption 'Parachute mount brackets' (plural): the model has one small central lug pair with a pin sleeve on the rear crossmember. It exists and is in the right place but is small and reads like a tow-hitch lug rather than a pair of parachute mount brackets.",
+   "fix": "Make the two bracket plates larger (about 60 x 80 mm, radiused, gusseted to the crossmember top and bottom) spaced about 80 mm apart, with the cross pin and a release-cable tab, so the pair is readable from the rear view."
+  },
+  {
+   "section": "10_frame",
+   "part": "chassis_frame_weldment (front crossmember)",
+   "severity": "minor",
+   "what": "refs/plan.png shows a curved (bowed) tube at the very front of the frame ahead of the subframe; the model's front crossmember at z 1.82 is a straight box beam.",
+   "fix": "Add a bowed round tube (r 0.02) ahead of or in place of the straight front crossmember, arcing forward about 40 mm at the centre, fish-mouthed into the horn ends."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_shock_reservoir_left / rear_shock_reservoir_right",
+   "severity": "blocker",
+   "what": "The remote reservoir body (top at y 0.894, z -1.4435..-1.4865, x 0.365..0.419) runs up into the cage rear stay tube that descends from the rear hoop top (0.38, 0.95, -1.42) towards the rail end. Engine report: overlap 6.3 mm / 6.2 mm, crossing=True, against back_half_cage_weldment. The upper clamp body and front cap also sink 2.0 mm into the hoop leg. Confirmed in render out/insp_struct/rs3: the blue canister top disappears into the stay.",
+   "fix": "Shorten the reservoir or slide it down the hoop leg so its top cap ends at y <= 0.865 (at least 25 mm lower than now; the stay underside is at about y 0.90 at z -1.465). Keep both clamps on the r 0.022 leg and re-seat the upper clamp bore at exactly r 0.022 (0 to 1 mm grip, not 2 mm into the tube)."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_brake_hose_left / rear_brake_hose_right (against rear_bump_stop_left/right of 10_frame)",
+   "severity": "blocker",
+   "what": "The flexible rear brake hose passes straight through the rubber bump stop under the kicked-up rail (bump stop at |x| 0.378..0.422, y 0.478..0.526, z -1.222..-1.178). Engine report: overlap 5.9 mm (left) / 5.7 mm (right), crossing=True. Render out/insp_struct/bs1 shows the hose entering the side of the bump stop on its way from the frame tab (0.35, 0.55, -1.12) to the caliper banjo.",
+   "fix": "Re-route the hose so it crosses under the rail in front of the bump stop: leave the bulkhead fitting, drop to y <= 0.50 and cross |x| 0.37..0.43 at z -1.15 or further forward (at least 10 mm clear of the bump stop front at z -1.178), then sweep back to the banjo at (0.665, 0.380, -1.340). If section 60 cannot find the room, 10_frame must move the bump stop and its plate 30 mm rearward (z -1.230) so it still lands on the axle tube."
+  },
+  {
+   "section": "70_exhaust_fuel",
+   "part": "brake_line_crossover",
+   "severity": "major",
+   "what": "The rear brake crossover hard line runs from the left tee to the right bulkhead fitting as a bare straight 0.70 m span in mid-air (x -0.341..0.355, y 0.55, z -1.09), 50 to 65 mm behind the kick-up crossmember, with no clip at all. It hangs directly over the diff nose (housing top y 0.479 there, bump travel to the bump stops is about 105 mm, so the housing reaches it). Render out/insp_struct/b1.",
+   "fix": "Route the crossover along the rear face of the kick-up crossmember (z -1.025, y about 0.58): two 90 degree bends at each end and three P-clips (k.fasten screws into the crossmember) at x -0.25, 0, +0.25, the same clip type as brake_line_clip_rear_*."
+  },
+  {
+   "section": "70_exhaust_fuel",
+   "part": "brake_line_front",
+   "severity": "major",
+   "what": "The front brake hard line climbs over the left rail and stops at (-0.410, 0.410, 0.9849), 3.1 mm short of the rear end of brake_bulkhead_fitting_left (z 0.988). There is no contact in the engine report and no tube nut: the line ends in nothing next to the fitting.",
+   "fix": "Extend the line end to z 0.9885 (0.5 mm into the fitting bore, as done at the rear with brake_line_crossover) and add a hex tube nut on it like brake_rear_tee_outlet_nut_left."
+  },
+  {
+   "section": "70_exhaust_fuel",
+   "part": "brake_junction_tee (missing right-front feed line)",
+   "severity": "major",
+   "what": "Nothing feeds the right front brake. brake_bulkhead_fitting_right at (+0.410, 0.410, 1.010) has only the frame tab, its locknut and the flex hose in contact; the hard-line set contains front (left only), inlet, tee-to-valve, rear and a rear crossover, but no front crossover. The right front bulkhead fitting's inboard end is open.",
+   "fix": "Add a front crossover hard line from a fourth port on brake_junction_tee (or a second tee at the left bulkhead) across the car, clipped with three P-clips to the rear face of the gearbox crossmember uprights/beam or along the rail and mid-plate tab line, then over the right rail to the right bulkhead fitting at (0.410, 0.410, 0.9885) with a tube nut."
+  },
+  {
+   "section": "40_driveline",
+   "part": "driveshaft_front_yoke / slip_yoke / gearbox_tailhousing",
+   "severity": "major",
+   "what": "The front U-joint is jammed against the gearbox. The driveshaft yoke ears reach z 0.0987 at radius 0.026..0.047 while the tailhousing seal collar face is at z 0.100 (radius 0.030..0.036): 1.3 mm axial clearance between a rotating yoke and the fixed housing, on a shaft inclined 5 degrees. The slip-yoke body (r 0.052) starts right at the seal, so no slip barrel is exposed and the yoke cannot plunge forward at all when the axle moves. Side render out/insp_struct/s4.",
+   "fix": "End the tailhousing and output seal further forward (seal face at z about 0.135, PARTS only caps it at z 0.10) so 30 to 35 mm of polished slip-yoke barrel (r about 0.019) shows between the seal and the yoke body, or shorten the yoke ears so nothing rotating comes closer than 15 mm to the housing face. Keep the U-joint centre at (0, 0.430, 0.075)."
+  },
+  {
+   "section": "40_driveline",
+   "part": "mid_plate",
+   "severity": "minor",
+   "what": "Both flat faces of the mid-plate render with long triangular shading streaks fanning out from the holes (bad vertex normals left by the boolean cuts), so the billet plate looks dented and creased in the hero front view (renders out/insp_struct/p1, d1).",
+   "fix": "Give the plate flat (per-face) normals after the booleans: split normals at the edges or re-triangulate the faces, then re-apply the edge bevel only."
+  },
+  {
+   "section": "40_driveline",
+   "part": "speed_sensor_wire",
+   "severity": "minor",
+   "what": "The speed sensor lead runs from the speed sensor on the tailhousing directly into the reverse switch on the gearbox case, i.e. one sensor wired to another sensor, with no connector or loom exit.",
+   "fix": "End the lead in a moulded 2-pin connector clipped to a top-cover bolt (P-clip), and give the reverse switch its own short pigtail with a connector."
+  },
+  {
+   "section": "70_exhaust_fuel",
+   "part": "exhaust_o2_sensor_left / exhaust_o2_sensor_right",
+   "severity": "minor",
+   "what": "The O2 sensors are screwed into the header pipes (only contact is the pipe) with no lead: each sensor hex ends in a blank top.",
+   "fix": "Add a short braided pigtail (r 0.003, about 120 mm) from each sensor to a connector P-clipped to the nearest mid-plate tab bolt or rail."
+  },
+  {
+   "section": "10_frame",
+   "part": "driveshaft_loop",
+   "severity": "minor",
+   "what": "The bolted driveshaft loop ears overlap the hourglass mount plates of chassis_frame_weldment by 2.4 mm (engine: overlap_depth 0.0024, crossing=True) instead of meeting face to face as a bolted joint must.",
+   "fix": "Move the loop ear faces (or the mount plate faces at |x| about 0.13..0.145) so both lie on the same plane with gap 0 / overlap 0; keep the two bolts per side."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_brake_hose_right / rear_brake_hose_left",
+   "severity": "blocker",
+   "what": "The rear brake flex hose runs straight through the frame's rubber bump stop on both sides (5.7 mm deep right, 5.9 mm left). The stop occupies |x| 0.378-0.422, y 0.478-0.526, z -1.222..-1.178. The hose waypoints (0.440, 0.500, -1.182) and (0.390, 0.510, -1.181) in brake_hose() lie inside that box; the measured intersection is at x 0.387-0.417, y 0.501-0.515, z -1.186..-1.179. The hose also sits only about 15 mm under the rail bottom there, in the bump-stop strike path.",
+   "fix": "Re-route the `mid` points in brake_hose() so that, while 0.37 < |x| < 0.43, the hose centreline is forward of the stop (z >= -1.163) and below it (y <= 0.465). For example: leave the hose end at (0.350, 0.550, -1.162), drop inboard of the rail to (0.352, 0.500, -1.168) and (0.362, 0.468, -1.160), cross under the rail at (0.400, 0.460, -1.158), then (0.460, 0.455, -1.175), (0.530, 0.450, -1.205), (0.600, 0.440, -1.240) to the banjo stem. Re-check clearance to the spring (front edge z -1.251) and to the axle tube top (y 0.372)."
+  },
+  {
+   "section": "10_frame",
+   "part": "back_half_cage_weldment (rear_stay_gusset)",
+   "severity": "blocker",
+   "what": "The gusset between the rear stay and the rear hoop leg cuts through the remote reservoir on both sides; this is the reported 6 mm reservoir/cage interpenetration. The gusset is a 4 mm plate at |x| 0.3835-0.3875, a triangle (z -1.424, y 0.925), (z -1.530, y 0.880), (z -1.424, y 0.850). The reservoir sits where PARTS.md puts it: centre (0.392, 0.800, -1.465), r 0.021, top at y 0.894, z -1.486..-1.444. PARTS.md gives the frame nothing at that location. The gusset's lower tip (y 0.850) also enters the rear half of the upper reservoir clamp (y 0.837-0.853).",
+   "fix": "In 10_frame.py remove `rear_stay_gusset`, or shrink it so that no point is below y 0.905 (for example vertices (REAR_Z-0.004, 0.930), (REAR_Z-0.045, 0.912), (REAR_Z-0.004, 0.906) with no hole). Alternatively move it to the top side of the stay/leg joint. The volume |x| 0.36-0.43, y 0.70-0.90, z -1.50..-1.44 behind the rear hoop leg must stay empty."
+  },
+  {
+   "section": "10_frame",
+   "part": "back_half_cage_weldment (rear_hoop_corner_gusset)",
+   "severity": "blocker",
+   "what": "The rear hoop corner gusset runs down the inboard side of the hoop leg to y 0.800 (yl = corner y - 0.150), as a 4 mm plate at z -1.422..-1.418. The upper reservoir clamp wraps the same leg at y 0.837-0.853, so the clamp body and its front cap pass through the plate on both sides; this is the reported 2 mm clamp/cage overlap. bolt_rear_reservoir_clamp_upper_front_inner_* also crosses the cage there. A split clamp cannot close around a tube with a plate welded to it at that height. The outrigger root weld (tube r 0.019 centred y 0.875 on the leg, plus bead) ends at about y 0.853, exactly at the clamp's top face.",
+   "fix": "In 10_frame.py shorten the rear gusset's leg-side run from 0.150 to at most 0.085 (yl >= 0.865) so the leg is bare for y 0.73-0.86. In 60_rear_suspension.py also lower the upper clamp by 15 mm (centre y 0.845 -> 0.830, top face 0.838) to leave 15 mm to the outrigger weld bead; the reservoir body (0.728-0.872) still spans both clamps."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_brake_hose_end_right / rear_brake_hose_end_left",
+   "severity": "minor",
+   "what": "The hose leaves the bulkhead ferrule at z -1.162 and turns 90 degrees outboard and downward within about 15 mm to duck under the rail. That bend radius (roughly 12 mm on a 10 mm braided hose) is too tight to be believable.",
+   "fix": "When re-routing for the bump-stop finding, give the hose at least 25 mm of straight or gently curving run out of the ferrule (points at tab z - 0.045 and - 0.060) before it turns down inboard of the rail."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_shock_reservoir_left / rear_shock_reservoir_right",
+   "severity": "blocker",
+   "what": "Reservoir body passes through the cage. report.json contact rear_shock_reservoir_* ~ back_half_cage_weldment: overlap_depth 0.00617 (right) / 0.00628 (left), crossing=true. Mesh check: 307 cage vertices lie inside the reservoir bbox (x 0.3835..0.3875, y 0.8752..0.8963, z -1.4688..-1.4420), i.e. a 4 mm cage gusset plate at the rear-hoop/rear-stay junction comes within 0.0043 of the reservoir axis (x 0.3918, z -1.465). Reservoir spans y 0.714..0.894 about the specified centre (0.392, 0.800, -1.465).",
+   "fix": "Shorten or lower the reservoir so its top cap is at y <= 0.870 (e.g. body y 0.705..0.865, both clamps moved down equally), or rotate it to the outboard side of the leg; alternatively the frame builder trims that gusset to stay above y 0.90 / forward of z -1.442. Target: no contact entry with overlap > 0 between reservoir and cage."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_brake_hose_left / rear_brake_hose_right",
+   "severity": "blocker",
+   "what": "Rear flex hose runs through the frame's rear bump stop. Contact rear_brake_hose_right ~ rear_bump_stop_right: overlap_depth 0.00569, crossing=true (left 0.00592). 248 hose vertices are inside the bump stop bbox (bump stop x 0.378..0.422, y 0.478..0.5265, z -1.222..-1.178; hose inside it at y 0.499..0.519, z -1.186..-1.178).",
+   "fix": "Re-route the hose control points from the frame tab (0.350, 0.550, -1.120) so the hose stays inboard of x 0.365 or forward of z -1.165 until it is below y 0.47, then swing out to the caliper banjo; keep >= 10 mm from the bump stop (x 0.378..0.422, z -1.222..-1.178)."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "bolt_rear_arb_block_front_left/right, bolt_rear_arb_block_rear_left/right",
+   "severity": "major",
+   "what": "ARB saddle bolts hold nothing on the axle side. Each bolt spans y 0.194..0.253 and ends flush with the top of the 10 mm axle drop bracket (bracket y 0.243..0.253). Bracket hole radius is 0.0045 vs shank radius 0.0040, there is no nut/washer on the bracket top face y 0.253, and report.json lists no contact bolt ~ rear_axle_housing (bolt mates = cap, saddle, head washer only). The saddle/axle joint (flat face y 0.243, gap 0) is therefore only touching, not fastened. Positions are otherwise to spec (z -1.394 / -1.346 = -1.370 +/- 0.024, x +/-0.220).",
+   "fix": "Lengthen the four M8 bolts by about 10 mm and add washer + nut on the bracket top face y = 0.253 with kit.fasten (bolt tip to about y 0.263), so the contact list shows nut-washer ~ rear_axle_housing."
+  },
+  {
+   "section": "70_exhaust_fuel",
+   "part": "brake_line_front",
+   "severity": "major",
+   "what": "Front brake hard line does not reach the front hose bulkhead fittings. Line end is at (-0.410, 0.410, 0.9849); brake_bulkhead_fitting_left rear end is at z 0.988 (min vertex distance 0.0031, no contact entry in report.json; the fitting's only contacts are its locknut, the hose and the frame tab). Nothing at all connects to brake_bulkhead_fitting_right at (+0.410, 0.410, 0.988): the only hard-line crossover in the model is the rear one (brake_line_crossover), so the right front caliper has no feed.",
+   "fix": "Extend brake_line_front 3.5-4 mm so it enters the left fitting with 0.5 mm overlap and add a tube nut there; add a front crossover hard line (r as brake_line_front) from a tee on the left across a crossmember to (+0.410, 0.410, 0.988) with its own tube nut and P-clips."
+  },
+  {
+   "section": "70_exhaust_fuel",
+   "part": "brake_line_inlet",
+   "severity": "minor",
+   "what": "Tube ending in nothing: the inlet line leaves brake_junction_tee and stops in free air at (-0.399, 0.544, 0.329), 94 mm above the rail top y 0.450; its only contact is the tee.",
+   "fix": "Finish the free end with a tube nut plus capped bulkhead/union fitting (as done for fuel_feed_line_end_cap), or clip it to the rail."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_reservoir_clamp_upper_body_left/right, rear_reservoir_clamp_upper_front_cap_left/right",
+   "severity": "minor",
+   "what": "Upper reservoir clamp bites 2 mm into the hoop leg: contact with back_half_cage_weldment overlap_depth 0.002, crossing=true (lower clamp body: 0.0). Rule is 0.3-1 mm for a clamped/captured fit. Upper clamp bbox centre x 0.3879 vs leg centre at y 0.845 x 0.3866 (leg leans from x 0.40 at y 0.63 to 0.38 at y 0.95).",
+   "fix": "Centre the upper clamp bore on the leg axis at its own height (x = 0.40 - 0.0625*(y - 0.63)) and tilt the bore with the leg so the interference is <= 0.5 mm like the lower clamp."
+  },
+  {
+   "section": "60_rear_suspension",
+   "part": "rear_brake_hose_banjo_left/right, bolt_rear_brake_banjo_left/right",
+   "severity": "minor",
+   "what": "Banjo is not at the specified point. Spec (+/-0.665, 0.380, -1.340); measured banjo bolt centre (0.668, 0.3935, -1.340), i.e. 13.5 mm high in y (banjo bbox y 0.3843..0.4135).",
+   "fix": "Either move the banjo down to y 0.380 on a caliper face clear of the axle bracket (bracket outboard face x 0.6674 reaches y 0.389), or record the 13.5 mm deviation as accepted in the section report."
+  },
+  {
+   "section": "30_front_brakes_steering",
+   "part": "bolt_sway_link_lower_left/right",
+   "severity": "minor",
+   "what": "Lower sway-link bolt has no washers: head (x 0.4878..0.4912) and nut_sway_link_lower (x 0.507..0.5134) bear directly on the fork faces; the upper bolt has washer_sway_link_upper and washer_sway_link_upper_*_nut (0.507..0.50828 / 0.49172..0.493). Position is correct (hole 0.500, 0.262, 1.397; tab faces x 0.4975/0.5025).",
+   "fix": "Rebuild the lower bolt with kit.fasten including head and nut washers, as on the upper joint."
+  },
+  {
+   "section": "30_front_brakes_steering",
+   "part": "brake_pad_inboard_front_left/right, brake_pad_outboard_front_left/right, brake_caliper_*_half_*",
+   "severity": "minor",
+   "what": "Pads overhang the disc: pad vertices reach r 0.2107 from the axle vs friction ring outer r 0.190 (20.7 mm past the disc edge; pad inner r 0.124 vs ring inner 0.105). Caliper body bbox z 1.0784..1.215 (centre 1.1467) and pads z 1.093..1.210 (centre 1.1515) vs specified caliper centre z 1.140; mount bolts are correctly at z 1.150, y 0.300/0.360.",
+   "fix": "Trim the pad outline to r 0.107..0.188 (arc-shaped friction face) and shift pad/caliper body about 7-10 mm rearward so the body is centred on z 1.140."
+  },
+  {
+   "section": "50_rear_axle",
+   "part": "rear_brake_pad_inner_left/right, rear_brake_pad_outer_left/right",
+   "severity": "minor",
+   "what": "Rear pads overhang the disc: pad vertices r 0.1008..0.1816 vs friction ring r 0.090..0.170 (11.6 mm beyond the disc edge).",
+   "fix": "Limit the pad outline to r <= 0.168 (curved outer edge) or move the pad 12 mm toward the axle."
+  },
+  {
+   "section": "20_front_suspension",
+   "part": "steering_knuckle_left",
+   "severity": "minor",
+   "what": "Engine warning in report.json issues: 3922 of 7284 triangles of steering_knuckle_left are degenerate (right knuckle 7280 tris, no warning; volumes 0.0011543 vs 0.0011552). Also, on both knuckles the caliper ear face x 0.6634 extends to z 1.2555 instead of the specified z 1.075..1.245 (10.5 mm long; y 0.285..0.375 and thickness 0.6434..0.6634 are correct).",
+   "fix": "Build the left knuckle by mirroring the finished right mesh (flip winding) instead of re-running booleans with sx=-1, and end the ear pad at z 1.245 before the blend into the upright."
+  },
+  {
+   "section": "10_frame",
+   "part": "driveshaft_loop",
+   "severity": "minor",
+   "what": "Bolted loop interpenetrates the frame: contact driveshaft_loop ~ chassis_frame_weldment overlap_depth 0.00236, crossing=true (bolted faces must be gap 0 / overlap 0). Ring itself is to spec (centre y 0.4025, z -0.25, inner r 0.073, outer 0.097; shaft clearance 27-29 mm).",
+   "fix": "Move the loop mounting ears (or the frame mount pads at |x| 0.132..0.145) so the mating faces coincide exactly; remove the 2.4 mm overlap."
+  },
+  {
+   "section": "20_front_suspension",
+   "part": "steering_knuckle_left",
+   "severity": "minor",
+   "what": "Engine warning in out/asm1/report.json: 3922 of 7284 triangles of the left knuckle are degenerate (the right knuckle has 7280 triangles and no warning). The left part also differs slightly from its mirror: min wall 0.89 mm vs 0.99 mm, and hub-seat contact gap 0.49 mm vs 0.13 mm on the right. Visually the two knuckles match, so this is mesh quality, not shape.",
+   "fix": "Build the left knuckle by the same sx=-1 construction path as the right (mirror before the boolean/bevel, not after), or weld/dissolve zero-area faces after mirroring, then re-run tdx verify until the 'degenerate' warning is gone and the hub gap equals the right side."
+  },
+  {
+   "section": "30_front_brakes_steering",
+   "part": "bolt_sway_link_lower_right / bolt_sway_link_lower_left",
+   "severity": "minor",
+   "what": "The lower sway-link fork bolt (M8 along x through the lower-arm tab at (±0.500, 0.262, 1.397)) is built with washer=False (sections/30_front_brakes_steering.py line 453): head and nut bear directly on the fork ears, while the identical upper fork joint has washers under head and nut. Inconsistent hardware on the same link.",
+   "fix": "Call k.fasten for sway_link_lower_* with washers (as for sway_link_upper_*), shifting the start point out by the washer thickness so the washers sit on the fork ear outer faces at |x| = 0.500 ± 0.007."
+  },
+  {
+   "section": "30_front_brakes_steering",
+   "part": "bolt_steering_support_block_0 / bolt_steering_support_block_1",
+   "severity": "minor",
+   "what": "The two bolts holding steering_support_bearing_block to the frame pad are made with nut=False (line 566) and end at z 0.9878, i.e. just through a ~7 mm plate. From behind the pad the bolt tips sit flush in open holes with nothing on them: a bearing carrier held by threads in thin plate, no nut or weld-nut visible.",
+   "fix": "Lengthen the bolts ~8 mm and add nuts + washers on the pad rear face (still clear of the mid-plate bolt heads at z 0.978), or have the frame owner add weld-nuts on the pad rear face at (0.260, 0.620) and (0.340, 0.620)."
+  },
+  {
+   "section": "30_front_brakes_steering",
+   "part": "steering_ujoint_upper_yoke / steering_support_spherical_bearing",
+   "severity": "minor",
+   "what": "The steering shaft terminates inside the support bearing: seen from behind the frame pad it ends as a plain ball/hemisphere flush with the pad hole at z ~0.997. There is no stub, splines or coupling for a column to continue from, so the shaft reads as ending in nothing at its upper end.",
+   "fix": "Extend the upper yoke stub 10-12 mm through the bearing to z ~0.985 (short of the mid-plate bolt heads at 0.978) and model it as a splined/double-D end with a retaining circlip groove."
+  },
+  {
+   "section": "20_front_suspension",
+   "part": "coilover_body_right / coilover_body_left",
+   "severity": "minor",
+   "what": "Reference front_view.png shows a blue canister beside each front shock (piggyback reservoir, under the 'Adjustable coilover racing shocks' caption). The model's coilovers have the threaded body, perches, lock ring, bump stop and rebound knob but no reservoir, so the shock silhouette is slimmer than the reference. Not a captioned-by-name feature, hence minor.",
+   "fix": "Add a piggyback reservoir (r ~0.018, length ~0.09) joined to the damper body below the lower perch on the inboard-rear side with a bridge block and a compression adjuster knob; keep it clear of the lower-arm cross tube and the sway link at z 1.40."
+  }
+ ],
+ "fixes": [
+  {
+   "section": "50_rear_axle",
+   "builds_clean": true,
+   "parts": 155,
+   "triangles": 198814,
+   "fixed": [],
+   "not_fixed": [
+    "Rear pads overhang the disc (minor, interfaces): finding is wrong as a defect, so /home/user/3Dx/3dx-work/chassis2/sections/50_rear_axle.py was left unchanged. Checked against the source dimensions (not re-measured from the mesh): the friction material is a sector r 0.103..0.168, +/-15 deg, fully inside the friction ring r 0.090..0.170. The vertices out to r 0.1816 belong to the steel backing plate's two pad-pin ears (pin centres r 0.1755, ear radius 6.2 mm). The backing plate sits 6 mm clear of the disc faces (inner plate |x| 0.693..0.697 vs disc face 0.703; outer 0.737..0.741 vs 0.731). The ears must be outside the disc OD because the pad pins (r 2.8 mm at r 0.1755, inner edge r 0.1727) cross over the disc edge between the caliper halves; pulling the outline in to r <= 0.168 or moving the pad 12 mm inward would put the pins through the disc or leave the pads unretained (loose/floating hardware). The backing plate arc itself stops at r 0.170, flush with the disc edge.",
+    "Cross-section interferences listed (back_half_cage_weldment vs rear_shock_reservoir/reservoir clamps; rear_brake_hose vs rear_bump_stop): none involve a 50_rear_axle part, so nothing to do in this section. Those are for sections 10_frame and 60 to resolve."
+   ],
+   "tdx_issues_remaining": []
+  },
+  {
+   "section": "40_driveline",
+   "builds_clean": true,
+   "parts": 233,
+   "triangles": 126676,
+   "fixed": [
+    "MAJOR front U-joint jammed against the gearbox (finding confirmed: slip-yoke body ended at z 0.099, housing face at z 0.100). The tailhousing and output seal now end at z 0.135 (TAIL_Z0 0.100 -> 0.135; seal collar, seal band, output seal, taper and ribs moved with it). About 36 mm of slip-yoke barrel (r 0.019) is now exposed between the yoke body (z 0.099) and the seal face (z 0.135), and nothing rotating is closer than about 36 mm to the housing face. The barrel is lengthened to z 0.205 and the housing bore deepened to z 0.245, so the yoke keeps 70 mm of engagement and has 40 mm of forward plunge. The exposed barrel faces use brushed_chrome (polished). U-joint centre unchanged at (0, 0.430, 0.075); tailhousing still r <= 0.085 and within the PARTS limit (ends at z 0.135 >= 0.10).",
+    "MINOR mid_plate shading streaks (confirmed in a normal render). After the boolean cuts and edge bevel, the bevel's custom normals are dropped and the two large faces are shaded flat (per-face normals); hole walls and bevel steps stay smooth with sharp edges. Front and back normal renders are now uniform (out/40_driveline/cu_plate1/sheet_normal.png). Geometry, holes and bevel are unchanged.",
+    "MINOR speed_sensor_wire ran into the reverse switch. The speed sensor lead now runs up over the left case shoulder to its own moulded 2-pin connector (speed_sensor_connector: strain-relief boot, body, latch, 2 pins), held by a steel P-clip (speed_sensor_lead_p_clip) under top-cover bolt 6 at (-0.054, z 0.365). The reverse switch has its own short lead (reverse_switch_pigtail) to a second connector (reverse_switch_connector) in a P-clip (reverse_switch_lead_p_clip) under top-cover bolt 7 at (-0.054, z 0.460). Those two cover bolts are seated on the 2 mm clip tabs with the grip lengthened to match. Both connectors are unmated plugs: no loom is modelled.",
+    "Engine-reported cross-section interferences (cage vs shock reservoirs/clamps, rear brake hoses vs rear bump stops): none involve a 40_driveline part, so nothing to change here. Context build with 10_frame, 30_front_brakes_steering, 50_rear_axle and 70_exhaust_fuel (out/40_driveline/ctx/ctx.glb): no tdx issue names a driveline part and no driveline part overlaps a neighbour's part by more than 0.6 mm."
+   ],
+   "not_fixed": [],
+   "tdx_issues_remaining": [
+    "Section built alone: 2 errors, both expected - loose_hardware on washer_gearbox_mount_crossmember_left/right. These washers seat on the underside of the frame's gearbox crossmember (10_frame, y 0.215), which is absent in a section-only build. They were present before this round and do not appear when built with 10_frame.",
+    "Zero envelope violations. No open_mesh, buried_hardware, idle_fastener, hidden or inverted_normals issues."
+   ]
+  },
+  {
+   "section": "10_frame",
+   "builds_clean": true,
+   "parts": 109,
+   "triangles": 195286,
+   "fixed": [
+    "BLOCKER rear_stay_gusset vs reservoir: the plate under the stay behind the rear hoop leg is gone. It is replaced by a 4 mm gusset on the top/inboard side of the joint, in the plane of the rear hoop top bar and the stay (vertices: top bar axis at |x| about 0.235, y 0.95, z -1.42; the hoop bend midpoint; a point 70 mm down the stay axis, y about 0.898, buried in the stay tube). No frame plate remains in |x| 0.36-0.43, y 0.70-0.90, z -1.50..-1.44. Context build with section 60: no contact between back_half_cage_weldment and rear_shock_reservoir_left/right (was 6.3 mm overlap).",
+    "BLOCKER rear_hoop_corner_gusset vs upper reservoir clamp: the rear gusset's run down the leg is shortened from 0.150 to 0.085, so it ends at y 0.865 and the leg is bare for y 0.73-0.86. Its lightening hole is reduced to r 0.006 to fit the smaller plate; the main hoop gusset is unchanged. Context build: back_half_cage_weldment vs rear_reservoir_clamp_upper_body/front_cap left and right now gap 0, overlap 0, crossing false (was 2.0 mm).",
+    "MINOR driveshaft_loop vs frame 2.4 mm overlap: the mating faces were already coplanar at z -0.250. The overlap came from the loop ears reaching |x| 0.132 into the hourglass brace tubes, whose inboard surface is at |x| 0.1235. The ears now stop at |x| 0.1215 and the bolt line moved from |x| 0.113 to 0.110 (frame tab holes, ear holes and all four bolts). Context build: chassis_frame_weldment vs driveshaft_loop gap 0, overlap 0, crossing false. Ring unchanged (centre 0, 0.4025, -0.250, centreline r 0.085, bar r 0.012); two M8 per side kept.",
+    "Engine interference rear_brake_hose vs rear_bump_stop (my addition): both bump stops and their plates moved 22 mm rearward, from z -1.200 to z -1.222 (still at |x| 0.400, y 0.478-0.530 under the rail, still over the axle tube, which spans z -1.242..-1.158). The hose crosses under the rail at z about -1.181. Context build: no contact between rear_brake_hose_* and rear_bump_stop_*.",
+    "MINOR parachute mount: now a pair of bracket plates 80 mm apart on centres (|x| 0.037-0.043), each 76 x 80 mm with radiused rear corners (z -2.046..-2.122, y 0.540-0.620), pin hole plus a lightening hole. Each has splayed gussets to the crossmember at its top and bottom edge, with weld beads; top and bottom bridges join the pair; a release-cable tab with a hole stands on the top bridge. parachute_pin_sleeve lengthened to 74 mm between the plates; M12 cross pin with washers and nut at (0, 0.580, -2.100). Lowest z is -2.122, inside the envelope limit -2.14.",
+    "MINOR bowed front tube: added front_bow_tube, round r 0.020 at y 0.400, a circular arc between the rail-horn inner faces (|x| 0.33) at z 1.600, bowing forward 55 mm to z 1.655 at the centre. It has fish-mouth weld beads at both rails and a flat plan gusset behind each joint. I placed it between the horns ahead of the subframe (front face z 1.51), where refs/plan.png shows it, rather than in front of the z 1.82 crossmember: there it would pass through the tow eyes and reach the z 1.90 envelope limit. The straight front crossmember at z 1.82 is kept as PARTS.md specifies. The last assembly report shows the sway bar (y 0.318-0.342 at z 1.71) as the only neighbouring part in that region, and the context build reports no contact with the bow."
+   ],
+   "not_fixed": [
+    "MAJOR rail width against refs/plan.png (widen the middle run from |x| 0.44 to about 0.52): not changed, recorded as a deviation. PARTS.md fixes the rail centreline at (0.44, 0.40, 0.55) -> (0.44, 0.40, -0.65), and I am told not to move anything off PARTS.md numbers. Widening would move or break: the LFp clevis interface (0.440, 0.305, -0.550) and with it the lower links to LA (0.450); the exhaust hanger tab span |x| 0.365-0.410; the gearbox crossmember uprights at |x| 0.44; the main hoop feet at |x| 0.432; the forward brace feet. A rail outer face at 0.55 plus the body mounts would reach about |x| 0.62, outside the 10_frame envelope of 0.56. The inspector also notes that refs/front_view.png shows a narrower frame than the plan, so the drawings disagree. Doing this would need PARTS.md and sections 40, 60 and 70 to change together.",
+    "Neighbour half of the clamp finding (section 60, not my file): the outrigger root weld on the rear hoop leg still ends at about y 0.853, which is the top face of the upper reservoir clamp (y 0.837-0.853). Section 60 should lower the upper clamp by 15 mm (centre y 0.845 -> 0.830) as the inspector proposed. With the section 60 file as it stood during my context build there is no overlap, only face contact (gap 0, overlap 0)."
+   ],
+   "tdx_issues_remaining": [
+    "Section alone (out/10_frame/sec.glb, section_spec.json): 0 errors, 0 warnings, pass true, zero envelope violations (bounds x -0.54..0.54, y 0.2114..1.0417, z -2.122..1.896).",
+    "Context build with all six other sections (out/10_frame/ctx.glb, assembly_spec.json, their files as they stood mid-round): 2 errors and 2 warnings, none involving 10_frame parts. They are washer_sway_link_lower_left/right sunk 1.16 mm into lower_control_arm_* and degenerate triangles in wheel_hub_left/right.",
+    "Unchanged overlaps on my parts, left as they were: back_half_cage_weldment into chassis_frame_weldment (welded hoop feet, 25.9 mm); each kit.fasten bolt against its own nut (0.7-1.0 mm, kit convention); rear_bump_stop against its plate (0.5 mm bonded seat).",
+    "Not touched: the last assembly report lists bolts from sections 30 and 70 (line clips, fuel and brake brackets, sway bar blocks, steering support block) overlapping chassis_frame_weldment by 1-7.6 mm. They are blind bolts into the solid-modelled rail, were not in my findings, and I did not drill holes for them."
+   ]
+  },
+  {
+   "section": "60_rear_suspension",
+   "builds_clean": true,
+   "parts": 274,
+   "triangles": 260386,
+   "fixed": [
+    "BLOCKER rear_brake_hose_left/right through the frame bump stop: re-routed in brake_hose(). The hose now runs forward from the banjo, crosses under the rail at about (|x| 0.400, y 0.459, z -1.156), i.e. in front of and below the stop, then makes a loop inboard of the rail (|x| 0.350..0.362, rearmost point z -1.215) up to the bulkhead fitting. Built with the current 10_frame and 50_rear_axle: no contact entry between hose and bump stop; nearest distances are bump stop plate 21.7 mm, bump stop 24.4 mm, upper-link axle bolt/nut 21.7 mm (same on both sides). Note 10_frame has in the meantime also moved its bump stop back to z -1.244..-1.200; the route also clears the old position (z -1.222..-1.178) by about 11 mm.",
+    "MINOR hose bend at the ferrule too tight: the hose now leaves the bulkhead ferrule straight along -z for about 35 mm (control points at tab z -0.045 and -0.065) before turning down in a loop of roughly 30-40 mm radius.",
+    "BLOCKER rear_shock_reservoir_left/right into the cage: canister shortened from 170 mm to 100 mm about the unchanged PARTS.md centre (0.392, 0.800, -1.465). It now spans y 0.749..0.855 (cap top face 0.850, valve stub shortened to 5 mm). No contact entry with back_half_cage_weldment; nearest cage geometry is 22 mm away. Bottom hose fitting, ferrule, sleeve and the braided hose were re-routed to the new bottom end (hose 20.8 mm from the cage, 24.9 mm from the coilover body).",
+    "MINOR/BLOCKER upper reservoir clamp 2 mm into the cage: the 2 mm was not the leg (the bore was already on the leg axis at r 0.022) but the frame's rear hoop corner gusset plate (4 mm plate in the hoop plane z -1.42) that ran down the leg to y 0.80. Clamps moved from +/-45 mm to +/-24 mm along the canister (upper clamp y 0.816..0.832, lower 0.768..0.784), both still on the r 0.022 leg. With the current 10_frame file (gusset shortened to y 0.865) all clamp parts ~ cage contacts read overlap 0.0, crossing false.",
+    "MAJOR ARB saddle bolts held nothing: the four M8 bolts are now through-bolts via k.fasten with nut: head + washer under the cap (y 0.2005), through cap, saddle and the 10 mm axle drop bracket, washer + nut on the bracket top face y 0.253, bolt tip y 0.2635. Contact list shows washer_rear_arb_block_*_nut ~ rear_axle_housing gap 0 / overlap 0; nut is 1.9 mm clear of the nearest axle housing geometry. Adds 8 parts (4 washers, 4 nuts).",
+    "Verification: section alone builds from scratch, 0 envelope violations; tdx verify alone shows only the expected floating (9 islands held by frame/axle) and loose_hardware (28 washers that seat on frame/axle clevis plates). Built together with 10_frame + 50_rear_axle the verify issue list is empty."
+   ],
+   "not_fixed": [
+    "MINOR banjo 13.5 mm above the PARTS.md point (banjo at (+/-0.665, 0.3935, -1.340) instead of y 0.380): left as is and recorded as an accepted deviation. Checked with the numbers: the banjo eye (r 9.2 mm, x 0.6626..0.6674) must sit on the caliper inboard face x 0.6674, but the axle's caliper bracket occupies that same plane up to y 0.380 (inspector measured its outboard face reaching y 0.389), so at y 0.380 the eye would be buried in the bracket. y 0.3935 is the lowest position where the eye clears the bracket top edge. To hit y 0.380 exactly, 50_rear_axle would have to notch the bracket top edge (r >= 11 mm relief around (0.6674, 0.380, -1.340)) or PARTS.md must be changed.",
+    "MINOR track bar reads horizontal (about 4 degrees): not changed. PA (-0.400, 0.415, -1.360) and PF (+0.375, 0.470, -1.360) are PARTS.md interface coordinates, which this round forbids moving, and both clevises belong to other sections. The bar is built straight PA -> PF so it follows automatically: if PARTS.md is changed to e.g. PA y 0.36 / PF y 0.50, 50_rear_axle must lower its axle clevis, 10_frame must shorten its drop clevis, and section 60 only needs the two constants PA/PF updated.",
+    "Dependency on 10_frame (not a defect in this file): the upper reservoir clamp (y 0.816..0.832, inboard edge |x| 0.353) is clear only because 10_frame's current file shortens the rear hoop corner gusset to y >= 0.865 as its own comment states (bare leg y 0.73..0.86). If that gusset is restored to y 0.80 it will again cut 2 mm into the clamp. Likewise 10_frame must keep the rear-stay gusset out of |x| 0.36..0.43, y < 0.86, z -1.50..-1.44 (its current file does)."
+   ],
+   "tdx_issues_remaining": [
+    "Section alone: 9 x floating (islands of links, coilovers+reservoirs, track bar, brake hoses that are held by frame/axle brackets of other sections) - expected when built alone",
+    "Section alone: 28 x loose_hardware (washers of the link, track bar and coilover bolts that seat on clevis plates owned by 10_frame / 50_rear_axle) - expected when built alone",
+    "With 10_frame + 50_rear_axle: 0 issues. Only cross-section overlap left is bolt_rear_brake_banjo_* ~ rear_caliper_* 12 mm, which is the banjo bolt thread blind into the caliper (intended)"
+   ]
+  },
+  {
+   "section": "30_front_brakes_steering",
+   "builds_clean": true,
+   "parts": 252,
+   "triangles": 160064,
+   "fixed": [
+    "Lower sway-link bolt (both sides): now has washers under head and nut (washer_sway_link_lower_* at |x| 0.49302..0.4943, washer_sway_link_lower_*_nut at 0.507..0.50828). Hole position unchanged (0.500, 0.262, 1.397). Two deviations from the inspector's suggested fix, both forced by the lower-arm tube (r 12.5 mm, 9.7 mm below the hole on the inboard side): (a) the kit's standard M8 washer (r 8.4) sank 1.16 mm into lower_control_arm_* (tdx buried_hardware), so this joint uses small-pattern washers r 7.0, same 1.28 mm thickness, turned with k.lathe; bolt and nut are still k.fasten; (b) the inboard ear of the lower fork is thinned from 4.5 to 3.2 mm (outer face |x| 0.4943 instead of 0.493) so the head stays where it was. With frame+suspension loaded, the washers do not touch the arm.",
+    "Steering support bearing block bolts: now M8 through bolts with washer + nut on the frame pad rear face z 0.987 (bolt tips at z 0.9765, 8.5 mm in front of the mid-plate face 0.968; no contact with driveline parts). Bolts moved from x 0.260/0.340 (M6) to x 0.266/0.334 to sit in the holes the frame pad actually has (frame file: holes at (0.266, 0.620) and (0.334, 0.620), M8 size); the old M6 bolts were cutting 1.1-1.6 mm into solid pad plate, now 0 overlap. Block reshaped to suit: housing ring outer r 25 mm, ears r 13 mm at +-0.034.",
+    "Steering shaft upper end: stub now runs through the bearing ball and the frame pad hole to z 0.9835, with a circlip groove behind the ball, a new part steering_shaft_circlip in it, and a 14-tooth splined end. To get the shaft through the r 16 mm pad hole without touching it, the stub axis was changed from 31 deg to 15 deg off the pad normal (s_ax (0.30,0.42,-0.857) -> (0.15,0.21,-0.966)); bearing centre (0.300, 0.620, 1.010) unchanged. Upper U-joint angle rose from about 11 to about 31 deg, lower is about 28 deg. No contact with the frame.",
+    "Caliper body centred: CAL_ZMAX 1.215 -> 1.202, body bbox z 1.0784..1.202, centre 1.1402 (spec 1.140). Mount bolts unchanged at z 1.150, y 0.300/0.360; inboard face still on |x| 0.6634. Pads shortened to match (z 1.093..1.197) and pad backing plate outer radius trimmed from 0.192 to 0.190 (disc edge).",
+    "Sway bar finish changed from brushed_arm_purple to brushed_steel (sway_bar_front, including swaged/flattened ends). Link adjusters stay purple."
+   ],
+   "not_fixed": [
+    "Pads 'overhang the disc' (r 0.2107): not changed beyond the backing-plate trim. The r 0.2107 vertices are the two backing-plate ears that reach up into the caliper window to the pad retaining pins (pins at r 0.199); they are not friction material. The friction material is r 0.127..0.188, inside the ring 0.105..0.190. Removing the ears would leave the pads with nothing holding them. Pad inner radius 0.124/0.127 kept: it is set by the caliper inner radius 0.112 and piston circle 0.155.",
+    "Sway bar cross run not moved to y 0.300 or elsewhere: PARTS.md fixes it at y 0.330, z 1.710 with the bushing blocks bolted to the rail-horn bottom face y 0.350 at z 1.710, and the task forbids moving off PARTS.md coordinates. In a straight front elevation the bar (r 12 mm) still sits in front of the rack axis (y 0.335); the rack housing (r 26 mm) and boots (r 29 mm) show above and below it and the bar is now steel-grey rather than arm purple.",
+    "Neighbour note (10_frame): nothing required. My bearing-block bolts now use the frame pad's existing holes at (0.266, 0.620) and (0.334, 0.620); if the frame owner moves those holes to 0.260/0.340 in this round, SB_BOLT_DX in my file must change from 0.034 to 0.040 (and the M8 washer would then need the ring radius checked).",
+    "The listed cross-section interferences (cage vs rear reservoirs, rear brake hose vs rear bump stop) involve no part of this section."
+   ],
+   "tdx_issues_remaining": [
+    "Section alone: 2 x floating (islands of 77 and 45 parts) - expected, these parts are held by the frame (subframe, rail horns, bearing pad, hose tabs) and the knuckles/hubs/lower arms of 20_front_suspension.",
+    "Section alone: 4 x loose_hardware on washer_caliper_mount_0/1_left/right - expected, these washers bear on the knuckle caliper ear (20_front_suspension), absent when building alone.",
+    "With all seven sections loaded: no buried_hardware, loose_hardware, idle_fastener, open_mesh, inverted_normals or hidden issues from this section; the only overlaps > 0.3 mm with other sections' parts are my blind bolts threading into the frame (sway bar block bolts 7.6 mm into the rail, by design). Zero envelope violations (section bounds x -0.787..0.787, y 0.14..0.645, z 0.9765..1.75).",
+    "Unchanged from before: steering_intermediate_shaft touches steering_ujoint_upper_yoke by 0.28 mm (was 0.26 mm) and the lower yoke by 0.25 mm at the U-joint ears; not flagged by tdx as an error."
+   ]
+  },
+  {
+   "section": "20_front_suspension",
+   "builds_clean": true,
+   "parts": 192,
+   "triangles": 314098,
+   "fixed": [
+    "steering_knuckle_left degenerate warning: the left knuckle is now an exact mirror of the finished right mesh (winding and custom normals flipped) instead of a second boolean/bevel run. Both knuckles: 7226 triangles, volume 0.00115463, 26-28 sub-46-micron triangles each (was 3922 of 7284 on the left). Hub-seat gap is now 0.10 mm left / 0.06 mm right (was 0.49 / 0.13).",
+    "Cause of the degenerate triangles, found in the tdx source: a triangle counts as degenerate when two vertices fall in the same cell of scene_diagonal x 1e-5 (about 46 microns for the full chassis), and the warning fires above 50 percent. Short edges left by booleans clamped the bevel to about 8 microns, producing sliver triangles.",
+    "wheel_hub_left / wheel_hub_right had the same fault and sat at 50 percent (5042 of 10052 flagged in my context build, just under the limit in asm1). The hub is now bevelled before the stud holes are drilled: 8932 triangles, 12 slivers, real 0.6 mm bevels. Stud holes, flange face 0.780, pilot and studs unchanged.",
+    "Caliper ear on both knuckles: the outboard face plane |x| = 0.6634 now covers z 1.0751..1.2449 and y 0.2851..0.3749 (was z up to 1.2555). The blend web into the upright is set 3 mm behind the mating plane. Thickness 0.6434..0.6634 and the M10 holes at y 0.300 / 0.360, z 1.150 are unchanged; caliper and its washers still seat at gap 0, overlap 0.",
+    "Piggyback reservoir added to both coilovers on the inboard-rear side, below the lower perch: bridge (collar, web, rib, cup) is part of coilover_body_*; new parts coilover_reservoir_* (r 0.018, length 0.090, axis 0.076 from the damper axis), coilover_reservoir_cap_* (billet, with gas valve stem) and coilover_compression_knob_* under the cup. Right canister spans x 0.479..0.527, y 0.287..0.381, z 1.210..1.246. Clearances (vertex-to-vertex, slightly over-estimated): 7.2 mm to the spring, 7.7 mm knob to lower arm, 9.2 mm bridge to lower arm; no contact with frame, brake or steering parts in the context build.",
+    "New interference found in the context build with the steering section's current file: washer_sway_link_lower_* (apparently added this round) sat 1.16 mm inside the lower-arm front leg, and the lower fork overlapped the arm by 0.42 mm (already present in asm1). I moved one bend point of each lower-arm leg from (0.462, 0.2615, 1.448) to (0.466, 0.2480, 1.447), mirrored fore-aft. The washer and fork now clear the arm (nearest arm surface about 9.5 mm from the bolt axis against an 8.4 mm washer radius). Sway tab (plate centred |x| 0.500, hole at (0.500, 0.262, 1.397)) and all pivots / ball joints are unchanged.",
+    "Context build with 10_frame and 30_front_brakes_steering verifies with 0 errors and 0 warnings; zero envelope violations."
+   ],
+   "not_fixed": [
+    "Coilover lean (about 8 degrees in the model against about 18 in refs/front_view.png): not changed. The finding's numbers are right (CT x 0.475, CL x 0.550, 8.1 degrees), but both points are fixed in PARTS.md (CT is the frame tower interface, CL is listed as a front-suspension hard point) and this round forbids moving off PARTS.md coordinates. Moving only CL to x 0.585 would give 11.8 degrees and put the lower eye and tabs (reaching x 0.6015) into the lower ball-joint cup (starts at x 0.595). To do it, PARTS.md must change first: CT to about (0.445, 0.750, 1.300) with 10_frame moving the tower tabs to match, and CL to about x 0.575 at most unless the lower ball-joint cup and knuckle are reworked; then this section re-aims the coilover and reservoir and rechecks the upper-arm U clearance.",
+    "Rear-end interferences listed in the task (back-half cage vs rear reservoirs and clamps, rear brake hose vs rear bump stops) involve no part of this section; nothing to do here.",
+    "Left knuckle triangulation is not bit-identical to the right after export (28 vs 26 sliver triangles, volumes equal to 6e-10 m3), because n-gons are triangulated after the mirror. Both are far below the warning threshold."
+   ],
+   "tdx_issues_remaining": [
+    "Section built alone: 20 loose_hardware errors, all expected. They are the washers and nut-washers of the 8 arm pivot bolts and the 2 coilover top bolts per pair of sides, which bear on clevis tabs owned by 10_frame. No other issue codes, no warnings.",
+    "Built with 10_frame and 30_front_brakes_steering (out/20_front_suspension/ctx.glb): 0 errors, 0 warnings.",
+    "The lower-arm legs now have a tighter joggle just outboard of the pivot shells (22 mm drop over 26 mm) to clear the sway-link hardware; it reads slightly wavy in close-up. If the steering section removes or shrinks the lower sway-link washer, the original bend point can be restored."
+   ]
+  },
+  {
+   "section": "70_exhaust_fuel",
+   "builds_clean": true,
+   "parts": 271,
+   "triangles": 206209,
+   "fixed": [
+    "brake_line_crossover (major, core): rerouted off the 0.70 m mid-air span. It now leaves the rear tee, bends forward at x -0.318 and runs against the rear face of the kick-up crossmember (centre y 0.5585, z -1.0291), then bends back at x 0.350 into rear_brake_bulkhead_fitting_right (0.5 mm overlap as before). Four P-clips with screws into the crossmember, brake_line_clip_crossover_1..4 at x -0.18, -0.06, +0.06, +0.18. Deviation from the suggested fix: y 0.5585 instead of 0.58 and clips between the holes instead of at x -0.25/0/+0.25, because the crossmember has r 0.015 lightening holes at x 0, +-0.12, +-0.24 (y 0.565..0.595) and the frame gussets sit at y 0.577..0.583. No overlap with the frame in the context build.",
+    "Missing right-front feed (major, core + interfaces): added brake_line_front_crossover. A fourth port on the bottom of brake_junction_tee (port face (-0.399, 0.386, 0.320), with tube nut) feeds a hard line down to the gearbox crossmember rear face (y 0.2225, z 0.4209, below the beam holes and the mount pad), across to x +0.390, up to the right rail inner face, forward along it at y 0.364, under the rail at z 0.885..0.900 (y 0.344), then up to (0.410, 0.410) with a tube nut whose face is at z 0.985. Clips: brake_line_clip_xmember_1..3 at x -0.21, 0, +0.21 on the beam and brake_line_clip_front_right_1..2 at z 0.62 and 0.80 on the rail. The port is on the tee bottom, not the inboard face, because the left hourglass brace passes 8 mm inboard of the tee (first attempt overlapped it by 17 mm). Zero overlap with chassis_frame_weldment and gearbox_crossmember in the context build. The last 3 mm to the fitting is not closed, see not_fixed.",
+    "Exhaust routing (major, likeness): mid pipes now S-bend inward between z 0.340 and 0.090 from |x| 0.262 to |x| 0.150; slip joints, mufflers (z -0.14..-0.56) and rear V-bands sit at |x| 0.150, y 0.290, flanking the driveshaft. Tail pipes make one swept pie-cut turn-out from (0.150, 0.290, -0.655) to the unchanged end-face centre (+-0.360, 0.215, -0.940). Hanger rods lengthened to the unchanged frame tab hole (+-0.385, 0.365, -0.350). Mid-plate flange, V-band 1 at z 0.640 and y 0.320 over the gearbox crossmember are unchanged. Context build shows no contact between any exhaust part and driveshaft, loop, hourglass braces, mid crossmember or links. This deviates from the PARTS.md route line (|x| 0.255..0.270), which needs updating to |x| 0.150 for z 0.09..-0.655.",
+    "exhaust_tip_left/right (minor, likeness): tips are now brushed_exhaust_titanium. Heat colour is limited to the weld bead plus a 12 mm brushed_heat_tint band, followed by a 9 mm straw band (new material brushed_heat_straw 0xB8923A).",
+    "exhaust_o2_sensor_left/right (minor, core): added exhaust_o2_lead_left/right, each one part: rubber boot on the sensor, r 0.003 braided pigtail about 125 mm, two-piece connector lying on the rail inner face at z 0.696..0.744, y 0.400. Each is held by a P-clip screwed to the rail (exhaust_o2_lead_clip_left/right with bolt and washer).",
+    "brake_line_inlet (minor, interfaces): the free end is closed with a hex flare cap, brake_line_inlet_cap, seated flat on the union at y 0.544."
+   ],
+   "not_fixed": [
+    "brake_line_front and brake_line_front_crossover do not yet touch brake_bulkhead_fitting_left/right (major, core + interfaces): the fittings end at z 0.988, but envelopes.json caps section 70 at z 0.985, so extending to 0.9885 would be an envelope violation. My half: both lines now end in a tube nut whose flat face is exactly at z 0.985 on the axis (+-0.410, 0.410), up from 0.9849 on the left; the right one is new. Remaining gap 3.0 mm per side. To close it, either section 30 lengthens the fitting's rear spigot from z 0.988 to 0.985 (first lathe profile points -0.022 -> -0.025 in brake_bulkhead_fitting_{sd}) for a flat mate on my nut, or the section 70 envelope max z is raised to 0.990, after which FRONT_FIT_Z in brake_line() changes from 0.985 to 0.988 (one constant).",
+    "PARTS.md 'Exhaust route' line still reads |x| 0.255..0.270; I may not edit it. It should become: |x| 0.262 from the flange to z 0.34, S-bend to |x| 0.150 by z 0.09, muffler at |x| 0.150, turn-out to (+-0.360, 0.215, -0.940).",
+    "brake_line_inlet is capped but still stands 94 mm above the rail with no clip; it has no support other than the tee.",
+    "Engine-reported interferences (cage vs rear shock reservoirs/clamps, rear brake hoses vs rear bump stops): none involve a section 70 part, so nothing changed here."
+   ],
+   "tdx_issues_remaining": [
+    "Section alone (out/70_exhaust_fuel/sec.glb, section_spec.json): 2 'floating' errors, both expected. One is the 64-part brake-line island and the other the 123-part island with the fuel system; both are held by the frame and mid-plate, which belong to other sections. No buried_hardware, loose_hardware, idle_fastener, open_mesh, inverted_normals or hidden. Envelope violations: 0.",
+    "Context build with all seven sections as they stood during this round (out/70_exhaust_fuel/ctx.glb, assembly_spec.json): pass, 0 errors, 0 warnings. No section 70 part overlaps another section's part beyond screw threads in their holes and 0.5 mm line-in-fitting seats.",
+    "No contact entry between my front tube nuts and brake_bulkhead_fitting_left/right (3.0 mm gap, see not_fixed)."
+   ]
+  }
+ ]
+}

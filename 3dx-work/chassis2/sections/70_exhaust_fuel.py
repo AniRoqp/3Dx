@@ -13,7 +13,8 @@ PIPE_R = 0.036
 BOLT_PCD_R = 0.047
 VB1_Z = 0.640                                   # V-band 1 joint plane
 MID_X, MID_Y_HI, MID_Y_LO = 0.262, 0.320, 0.290
-MUF_X = 0.260
+MUF_X = 0.150                                   # mufflers flank the driveshaft (refs/plan.png 'Custom exhaust routing')
+SBEND_Z0, SBEND_Z1 = 0.340, 0.090               # inward S-bend of the mid pipe
 SLIP_END_Z = -0.060
 MUF_NECK_Z0 = -0.020
 VB2_Z = -0.605                                  # V-band 2 joint plane
@@ -280,6 +281,24 @@ def exhaust(k, sx, m):
           k.lathe(f"_o2c_{sd}", [(0, 0.009), (0.0062, 0.009), (0.0062, 0.026), (0.0045, 0.028), (0.0045, 0.034), (0, 0.034)],
                   A(po, (0, 0.046, 0)), (0, 1, 0), steel, 24)]
     k.join(f"exhaust_o2_sensor_{sd}", o2)
+    # sensor pigtail: braided lead up and across to a connector P-clipped on the rail inner face
+    top = A(po, (0, 0.080, 0))
+    CR, CZ = 0.006, 0.720
+    _, rn, rt = rail_at(CZ)
+    rn, rt = (sx * rn[0], rn[1], rn[2]), (sx * rt[0], rt[1], rt[2])
+    pc = rail_pt(CZ, CR + 0.0016, 0.0, sx)
+    cf = S(pc, M(rt, 0.024))                         # connector front end (rt points to the rear)
+    lead = k.tube(f"_o2l_{sd}", [S(top, (0, 0.0005, 0)), A(top, (0, 0.012, 0)), (top[0] + sx * 0.022, top[1] + 0.026, top[2] - 0.008),
+                                 (cf[0] - sx * 0.030, cf[1] + 0.012, cf[2] + 0.030), S(cf, M(rt, 0.014)), A(cf, M(rt, 0.001))],
+                  0.003, m["braid"], seg=10)
+    boot = k.lathe(f"_o2boot_{sd}", [(0, -0.002), (0.0052, -0.002), (0.0062, 0.004), (0.0062, 0.012), (0.0040, 0.016), (0, 0.016)],
+                   top, (0, 1, 0), m["rubber"], 20)
+    conn = [k.lathe(f"_o2ca_{sd}", [(0, -0.007), (0.0042, -0.007), (0.0042, 0), (CR, 0), (CR, 0.022), (0, 0.022)], cf, rt, m["black"], 24),
+            k.lathe(f"_o2cb_{sd}", [(0, 0.022), (0.0052, 0.022), (0.0052, 0.0235), (CR, 0.0235), (CR, 0.046), (0.0045, 0.048), (0, 0.048)],
+                    cf, rt, m["alu"], 24),
+            k.box(f"_o2cl_{sd}", (cf[0] + rt[0] * 0.021 - sx * rn[0] * 0.0 , cf[1] - CR - 0.0006, cf[2] + rt[2] * 0.021), (0.005, 0.0022, 0.012), m["black"], r=0.0005)]
+    k.join(f"exhaust_o2_lead_{sd}", [lead, boot] + conn)
+    pclip(k, f"exhaust_o2_lead_clip_{sd}", A(cf, M(rt, 0.034)), rt, rn, CR, 0.004, steel, up=True)
     for i, (bx, by) in enumerate(bolt_xy):           # flange bolts: head on the flange, nut on the plate front face
         k.fasten(f"exhaust_flange_{sd}_{i + 1}", (bx, by, PLATE_REAR - FLANGE_T), (0, 0, 1), 0.008, FLANGE_T + (PLATE_FRONT - PLATE_REAR))
 
@@ -288,7 +307,7 @@ def exhaust(k, sx, m):
 
     # ---- mid pipe: V-band ring, mandrel bends, expanded slotted slip socket
     mx, my = sx * MUF_X, MID_Y_LO
-    mpath = fillet_path([(sx * MID_X, MID_Y_HI, VB1_Z), (sx * MID_X, MID_Y_HI, 0.385), (mx, my, 0.140), (mx, my, 0.010)], 0.110)
+    mpath = fillet_path([(sx * MID_X, MID_Y_HI, VB1_Z), (sx * MID_X, MID_Y_HI, SBEND_Z0), (mx, my, SBEND_Z1), (mx, my, 0.010)], 0.110)
     radii = [PIPE_R] * len(mpath) + [PIPE_R, 0.0385, 0.0385]
     mfull = mpath + [(mx, my, -0.006), (mx, my, -0.015), (mx, my, SLIP_END_Z)]
     mid = pipe(k, f"exhaust_mid_pipe_{sd}", mfull, radii, ti)
@@ -298,7 +317,7 @@ def exhaust(k, sx, m):
     k.smooth(mid)
     pcs = [mid, vband_flange(k, f"_mvb_{sd}", (sx * MID_X, MID_Y_HI, VB1_Z), (0, 0, -1), ti),
            weld(k, f"_mw0_{sd}", (sx * MID_X, MID_Y_HI, VB1_Z - 0.0065), (0, 0, 1), PIPE_R + 0.0008, ti, r=0.0018, seed=7)]
-    for i, z in enumerate((0.398, 0.374, 0.262, 0.152, 0.128)):
+    for i, z in enumerate((0.352, 0.328, 0.215, 0.102, 0.078)):
         p, t = at_z(mpath, z)
         pcs.append(weld(k, f"_mw{i + 1}_{sd}", p, t, PIPE_R + 0.0004, ti, r=0.0020, seed=8 + i))
     k.join(f"exhaust_mid_pipe_{sd}_w", pcs).name = f"exhaust_mid_pipe_{sd}"
@@ -348,26 +367,30 @@ def exhaust(k, sx, m):
     # ---- V-band 2 + tail pipe + slash-cut hollow turn-out tip
     vband_clamp(k, f"exhaust_vband_rear_{sd}", (mx, my, VB2_Z), sx, steel)
     E = (sx * TIP_END[0], TIP_END[1], TIP_END[2])
-    P2 = (sx * 0.275, 0.262, -0.820)
+    P2 = (mx, my, -0.655)                            # one swept turn-out from beside the shaft to the tip
     d = N(S(E, P2))
     tend = S(E, M(d, 0.030))
-    tpath = fillet_path([(mx, my, VB2_Z), (mx, my, -0.700), P2, tend], 0.085)
+    tpath = fillet_path([(mx, my, VB2_Z), P2, tend], 0.085)
     tail = pipe(k, f"exhaust_tail_pipe_{sd}", tpath, PIPE_R, ti)
     k.boolean(tail, k.cyl(f"_tbore_{sd}", A(tend, M(d, 0.005)), S(tend, M(d, 0.095)), 0.0335, ti, seg=40))
     k.smooth(tail)
     pcs = [tail, vband_flange(k, f"_tvb_{sd}", (mx, my, VB2_Z), (0, 0, -1), ti),
            weld(k, f"_tw0_{sd}", (mx, my, VB2_Z - 0.0065), (0, 0, 1), PIPE_R + 0.0008, ti, r=0.0018, seed=15)]
-    for i, z in enumerate((-0.668, -0.692, -0.716, -0.740, -0.764, -0.788, -0.812, -0.836, -0.858)):     # pie-cut bend
+    for i, z in enumerate((-0.632, -0.644, -0.656, -0.668, -0.680)):     # pie-cut bend
         p, t = at_z(tpath, z)
         pcs.append(weld(k, f"_tw{i + 1}_{sd}", p, t, PIPE_R + 0.0004, ti, r=0.0020, seed=16 + i))
     k.join(f"exhaust_tail_pipe_{sd}_w", pcs).name = f"exhaust_tail_pipe_{sd}"
     o = S(E, M(d, 0.095))
     tprof = [(0.0355, 0), (0.0385, 0), (0.0385, 0.026), (0.0400, 0.040), (0.0400, 0.150), (0.0372, 0.150),
              (0.0372, 0.044), (0.0355, 0.034)]
-    tip = k.lathe(f"exhaust_tip_{sd}", tprof, o, d, tint, 72)
-    k.boolean(tip, k.box(f"_tipcut_{sd}", (E[0], E[1], E[2] - 0.1), (0.4, 0.4, 0.2), tint))   # slash cut: end face on z = -0.940
+    tip = k.lathe(f"exhaust_tip_{sd}", tprof, o, d, ti, 72)
+    k.boolean(tip, k.box(f"_tipcut_{sd}", (E[0], E[1], E[2] - 0.1), (0.4, 0.4, 0.2), ti))   # slash cut: end face on z = -0.940
     k.smooth(tip)
-    k.join(f"exhaust_tip_{sd}_w", [tip, weld(k, f"_tipw_{sd}", o, d, 0.0372, tint, r=0.0020, seed=19)]).name = f"exhaust_tip_{sd}"
+    # plain titanium tip; the heat colour is only a narrow band at the weld (blue 12 mm, then straw 9 mm)
+    band1 = k.lathe(f"_tipb1_{sd}", [(0.0380, 0.0015), (0.03885, 0.0015), (0.03885, 0.0135), (0.0380, 0.0135)], o, d, tint, 72)
+    band2 = k.lathe(f"_tipb2_{sd}", [(0.0380, 0.0135), (0.03875, 0.0135), (0.03875, 0.0225), (0.0380, 0.0225)], o, d, m["straw"], 72)
+    k.join(f"exhaust_tip_{sd}_w", [tip, k.smooth(band1), k.smooth(band2),
+                                   weld(k, f"_tipw_{sd}", o, d, 0.0372, tint, r=0.0020, seed=19)]).name = f"exhaust_tip_{sd}"
 
 
 # ============================================================================= fuel cell
@@ -649,6 +672,9 @@ def brake_line(k, m):
     FACE = -0.410                                    # left rail inner face on the middle run
     PX, PY = -0.399, 0.405                           # port axis of tee and valve
 
+    XPY, XPZ = 0.386, 0.320                          # crossover port face under the tee (the hourglass brace passes inboard)
+    FRONT_FIT_Z = 0.985                              # front bulkhead fittings (brakes section) end at z 0.988; our envelope stops at 0.985
+
     def hard(name, pts, rad=0.012):
         return pipe(k, name, fillet_path(pts, rad, math.radians(12)), BRAKE_R, line, seg=12)
 
@@ -659,7 +685,8 @@ def brake_line(k, m):
     tee = [k.box("_tee", ((FACE - 0.388) / 2, 0.409, 0.320), (0.022, 0.038, 0.050), billet, r=0.0015),
            k.cyl("_tee_bf", (PX, PY, 0.344), (PX, PY, 0.348), 0.0075, billet, seg=24),
            k.cyl("_tee_br", (PX, PY, 0.296), (PX, PY, 0.292), 0.0075, billet, seg=24),
-           k.cyl("_tee_bt", (PX, 0.427, 0.333), (PX, 0.431, 0.333), 0.0075, billet, seg=24)]
+           k.cyl("_tee_bt", (PX, 0.427, 0.333), (PX, 0.431, 0.333), 0.0075, billet, seg=24),
+           k.cyl("_tee_bx", (PX, 0.391, XPZ), (PX, XPY, XPZ), 0.0075, billet, seg=24)]      # 4th port (bottom): front crossover
     k.join("brake_junction_tee", tee)
     k.fasten("brake_junction_tee", (-0.388, 0.418, 0.308), (-1, 0, 0), 0.006, 0.022, nut=False)
     # proportioning valve
@@ -690,17 +717,36 @@ def brake_line(k, m):
     k.join("brake_line_inlet", [pipe(k, "_bl_in", pts, BRAKE_R, line, seg=12),
                                 tube_nut(k, "_bn_in1", (cx, 0.431, cz), (0, 1, 0), steel),
                                 k.lathe("_bn_in2", [(0, 0), (0.0048, 0), (0.0048, 0.010), (0.0036, 0.012), (0, 0.012)], (cx, 0.532, cz), (0, 1, 0), blue, 6)])
+    # the master cylinder is not part of the rolling chassis: the union is closed with a flare cap
+    k.lathe("brake_line_inlet_cap", [(0, 0), (0.0034, 0), (0.0034, 0.003), (0.0052, 0.003), (0.0052, 0.0105), (0.0042, 0.012), (0, 0.012)],
+            (cx, 0.544, cz), (0, 1, 0), billet, 6)
 
     # front branch: tee -> along the rail -> over the rail top -> front-left hose tab
     pts = [(PX, PY, 0.3475), (PX, PY, 0.366)]
     pts += rail_path(0.400, 0.880, OFF, DY, sx)
     q = rail_pt(0.900, OFF, 0, sx)
-    pts += [(q[0], 0.4580, 0.900), (-0.410, 0.4580, 0.912), (-0.410, 0.410, 0.940), (-0.410, 0.410, 0.9849)]
+    pts += [(q[0], 0.4580, 0.900), (-0.410, 0.4580, 0.912), (-0.410, 0.410, 0.940), (-0.410, 0.410, FRONT_FIT_Z - 0.0005)]
     k.join("brake_line_front", [hard("_bl_f", pts), tube_nut(k, "_bn_f1", (PX, PY, 0.348), (0, 0, 1), steel),
-                                tube_nut(k, "_bn_f2", (-0.410, 0.410, 0.9849), (0, 0, -1), steel, ln=0.011)])
+                                tube_nut(k, "_bn_f2", (-0.410, 0.410, FRONT_FIT_Z), (0, 0, -1), steel, ln=0.011)])
     for i, z in enumerate((0.640, 0.800)):
         c, n, t = rail_at(z)
         pclip(k, f"brake_line_clip_front_{i + 1}", rail_pt(z, OFF, DY, sx), mirror_n(t), mirror_n(n), BRAKE_R, 0.004, steel)
+
+    # front crossover: tee -> down to the gearbox crossmember rear face -> across -> right rail inner face (low) ->
+    # under the rail -> right-hand front hose tab
+    BEAM_Z, BEAM_Y = 0.425 - (BRAKE_R + 0.0016), 0.2225      # below the beam's lightening holes and the mount pad
+    XDY = -0.036
+    pts = [(PX, XPY + 0.0005, XPZ), (PX, 0.345, XPZ), (-0.390, BEAM_Y, BEAM_Z), (0.390, BEAM_Y, BEAM_Z)]
+    pts += rail_path(0.385, 0.865, OFF, XDY, 1)
+    q = rail_pt(0.885, OFF, 0, 1)
+    pts += [(q[0], 0.344, 0.885), (0.410, 0.344, 0.900), (0.410, 0.410, 0.935), (0.410, 0.410, FRONT_FIT_Z - 0.0005)]
+    k.join("brake_line_front_crossover", [hard("_bl_fx", pts), tube_nut(k, "_bn_fx1", (PX, XPY, XPZ), (0, -1, 0), steel),
+                                          tube_nut(k, "_bn_fx2", (0.410, 0.410, FRONT_FIT_Z), (0, 0, -1), steel, ln=0.011)])
+    for i, x in enumerate((-0.210, 0.0, 0.210)):     # between the beam's lightening holes
+        pclip(k, f"brake_line_clip_xmember_{i + 1}", (x, BEAM_Y, BEAM_Z), (1, 0, 0), (0, 0, 1), BRAKE_R, 0.004, steel, up=True)
+    for i, z in enumerate((0.620, 0.800)):
+        c, n, t = rail_at(z)
+        pclip(k, f"brake_line_clip_front_right_{i + 1}", rail_pt(z, OFF, XDY, 1), t, n, BRAKE_R, 0.004, steel, up=True)
 
     # rear run: valve -> rail -> kick-up -> hop over the crossmember -> rear tee
     TZ = -1.079
@@ -718,7 +764,12 @@ def brake_line(k, m):
     k.box("brake_rear_tee", (-0.355, 0.554, TZ), (0.030, 0.042, 0.024), billet, r=0.0015)     # under the frame gusset (y 0.577)
     k.fasten("brake_rear_tee", (-0.340, 0.5655, TZ), (-1, 0, 0), 0.005, 0.030, nut=False)
     tube_nut(k, "brake_rear_tee_outlet_nut_left", (-0.350, 0.550, TZ - 0.012), (0, 0, -1), steel, ln=FIT_Z + (TZ - 0.012))
-    k.join("brake_line_crossover", [hard("_bl_x", [(-0.3405, 0.550, TZ), (0.350, 0.550, TZ), (0.350, 0.550, -FIT_Z)]),
+    # the crossover is tucked against the rear face of the kick-up crossmember (z -1.025), below its lightening holes
+    KY, KZL = 0.5585, -1.025 - (BRAKE_R + 0.0016)
+    for i, x in enumerate((-0.180, -0.060, 0.060, 0.180)):
+        pclip(k, f"brake_line_clip_crossover_{i + 1}", (x, KY, KZL), (1, 0, 0), (0, 0, 1), BRAKE_R, 0.004, steel, up=True)
+    k.join("brake_line_crossover", [hard("_bl_x", [(-0.3405, 0.550, TZ), (-0.318, 0.550, TZ), (-0.318, KY, KZL), (0.350, KY, KZL),
+                                                   (0.350, 0.550, -1.066), (0.350, 0.550, -FIT_Z)]),
                                     tube_nut(k, "_bn_x1", (-0.340, 0.550, TZ), (1, 0, 0), steel),
                                     tube_nut(k, "_bn_x2", (0.350, 0.550, -FIT_Z), (0, 0, 1), steel, ln=0.011)])
 
@@ -728,6 +779,7 @@ def build(k):
     m = {
         "ti": k.mat("brushed_exhaust_titanium", 0x9A9488, 0.4, 0.85),
         "tint": k.mat("brushed_heat_tint", 0x5B4BD6, 0.3, 0.9),
+        "straw": k.mat("brushed_heat_straw", 0xB8923A, 0.35, 0.9),
         "rubber": k.mat("rubber_black", 0x141414, 0.85, 0.0),
         "steel": k.mat("brushed_steel", 0x8D9096, 0.45, 0.9),
         "billet": k.mat("brushed_billet", 0xC5C9CF, 0.3, 0.9),

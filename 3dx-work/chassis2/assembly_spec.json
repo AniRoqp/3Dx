@@ -1,0 +1,7 @@
+{ "name": "chassis2 assembly", "tolerance": 0.0002, "stability": false,
+  "hardware": { "bolts": ["bolt_*"], "seated": ["washer_*", "nut_*"], "max_seat_overlap": 0.0005 },
+  "constraints": [
+    { "type": "range", "expr": "$scene.minx", "min": -0.831 }, { "type": "range", "expr": "$scene.maxx", "max": 0.831 },
+    { "type": "range", "expr": "$scene.miny", "min": 0.139 }, { "type": "range", "expr": "$scene.maxy", "max": 1.061 },
+    { "type": "range", "expr": "$scene.minz", "min": -2.141 }, { "type": "range", "expr": "$scene.maxz", "max": 1.901 }
+  ], "references": [] }

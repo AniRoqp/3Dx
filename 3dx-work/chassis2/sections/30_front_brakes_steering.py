@@ -36,7 +36,7 @@ CAL_X_OUT = 0.7666                 # outboard face of the outboard half (mirror 
 CAL_SPLIT = 0.715
 CAL_CH_IN, CAL_CH_OUT = 0.683, 0.747   # pad channel faces
 CAL_HALF_LEN = 0.125               # along y
-CAL_ZMAX = 1.215
+CAL_ZMAX = 1.202                   # body spans z 1.078 .. 1.202: centred on z = 1.140
 PISTON_R, PISTON_PCR = 0.016, 0.155
 PISTON_ANG = (-24.0, 0.0, 24.0)
 PAD_BACK_T = 0.0045
@@ -241,11 +241,11 @@ def build(k):
         pin_z = FZ - PIN_R
         for tag, xb0, xb1, xf in (("in", CAL_CH_IN + 0.0035, CAL_CH_IN + 0.0035 + PAD_BACK_T, DISC_X0),
                                   ("out", CAL_CH_OUT - 0.0035, CAL_CH_OUT - 0.0035 - PAD_BACK_T, DISC_X1)):
-            back = lx(f"_padback_{tag}_{sd}", [(0.124, xb0), (0.192, xb0), (0.192, xb1), (0.124, xb1)], M["steel"], 144)
-            k.boolean(back, trim_box(f"_padbackbox_{tag}_{sd}", xb0, xb1, 0.104, 1.21), "INTERSECT")
+            back = lx(f"_padback_{tag}_{sd}", [(0.124, xb0), (DISC_RO, xb0), (DISC_RO, xb1), (0.124, xb1)], M["steel"], 144)
+            k.boolean(back, trim_box(f"_padbackbox_{tag}_{sd}", xb0, xb1, 0.104, CAL_ZMAX - 0.005), "INTERSECT")
             ears = [k.box(f"_padear_{tag}_{sd}_{i}", P((xb0 + xb1) / 2, HY + s * PIN_DY, 1.1035), (PAD_BACK_T, 0.015, 0.021), M["steel"]) for i, s in enumerate((-1, 1))]
             fr = lx(f"_padfr_{tag}_{sd}", [(0.127, xb1), (0.188, xb1), (0.188, xf), (0.127, xf)], M["pad"], 144)
-            k.boolean(fr, trim_box(f"_padfrbox_{tag}_{sd}", xb1, xf, 0.098, 1.205), "INTERSECT")
+            k.boolean(fr, trim_box(f"_padfrbox_{tag}_{sd}", xb1, xf, 0.098, CAL_ZMAX - 0.009), "INTERSECT")
             # wear groove across the friction face
             k.boolean(fr, k.box(f"_padgr_{tag}_{sd}", P(xf, HY, 1.14), (0.006, 0.003, 0.12), None))
             k.bevel(back, 0.0006, 1, 40)
@@ -426,11 +426,12 @@ def build(k):
 
         # ---------------------------------------------------------------- sway bar end link: two forks, threaded stud, hex body, jam nuts
         Hu, Hl = LINK_TOP, LINK_BOT
+        LOW_EAR_IN = 0.0057                                   # inboard ear of the lower fork is 3.2 mm thick: room for a washer under the head
         v = vnorm(vsub(Hl, Hu))
         LL = vlen(vsub(Hl, Hu))
 
-        def fork(name, H, d, cut_dy, flat=None):
-            f = k.cyl(name, P(H[0] - 0.007, H[1], H[2]), P(H[0] + 0.007, H[1], H[2]), 0.011, M["billet"], seg=40)
+        def fork(name, H, d, cut_dy, flat=None, ear_in=0.007):
+            f = k.cyl(name, P(H[0] - ear_in, H[1], H[2]), P(H[0] + 0.007, H[1], H[2]), 0.011, M["billet"], seg=40)
             k.boolean(f, k.cyl("_fk_" + name, PV(along(H, d, 0.0098)), PV(along(H, d, 0.034)), 0.0088, None, seg=32), "UNION")
             k.boolean(f, k.box("_fs_" + name, P(H[0], H[1] + cut_dy, H[2]), (0.005, 0.034, 0.05), None))
             if flat is not None:                              # cheeks milled flat on the side facing the lower arm tube
@@ -439,7 +440,7 @@ def build(k):
             k.smooth(f)
             return f
         fork(f"sway_link_fork_upper_{sd}", Hu, v, 0.001)        # slot open to 16 mm below the hole
-        fork(f"sway_link_fork_lower_{sd}", Hl, vmul(v, -1), -0.001, flat=Hl[1] - 0.0052)
+        fork(f"sway_link_fork_lower_{sd}", Hl, vmul(v, -1), -0.001, flat=Hl[1] - 0.0052, ear_in=LOW_EAR_IN)
         thr = []
         for i in range(30):
             thr += [(0.0034, 0.026 + i * 0.0029), (0.0042, 0.026 + i * 0.0029 + 0.00145)]
@@ -449,8 +450,13 @@ def build(k):
         body = lax(f"sway_link_adjuster_{sd}", [(0.0038, 0.047), (0.0070, 0.047), (0.0085, 0.050), (0.0085, LL - 0.050), (0.0070, LL - 0.047), (0.0038, LL - 0.047)], Hu, v, M["purple"], 6)
         k.bevel(body, 0.0005, 1, 40)
         k.fasten(f"sway_link_upper_{sd}", P(Hu[0] + 0.007, Hu[1], Hu[2]), (-sx, 0, 0), 0.008, 0.014)
-        # lower: plain head inboard (the arm tube runs just below it there), nut outboard
-        k.fasten(f"sway_link_lower_{sd}", P(Hl[0] - 0.007, Hl[1], Hl[2]), (sx, 0, 0), 0.008, 0.014, washer=False)
+        # lower: head inboard, nut outboard, washers under both. The lower-arm tube passes 9.7 mm below the hole on the
+        # inboard side, so this joint uses small-pattern washers (r 7.0 instead of the kit's 8.4, which would cut 1.2 mm
+        # into the tube): kit bolt + nut, washers turned here to the same thickness the kit uses (0.16 d).
+        wt8 = 0.16 * 0.008
+        k.fasten(f"sway_link_lower_{sd}", P(Hl[0] - LOW_EAR_IN - wt8, Hl[1], Hl[2]), (sx, 0, 0), 0.008, LOW_EAR_IN + 0.007 + 2 * wt8, washer=False)
+        for nm, x0 in ((f"washer_sway_link_lower_{sd}", Hl[0] - LOW_EAR_IN - wt8), (f"washer_sway_link_lower_{sd}_nut", Hl[0] + 0.007)):
+            k.lathe(nm, [(0.00416, 0), (0.0070, 0), (0.0070, wt8), (0.00416, wt8)], P(x0, Hl[1], Hl[2]), (sx, 0, 0), k.mat("brushed_zinc_hardware", 0xB9BCC2, 0.35, 1.0), 32)
 
     side(1)
     side(-1)
@@ -490,7 +496,8 @@ def build(k):
 
     # ================================================================== steering shaft: pinion stub, 2 U-joints, intermediate shaft, support bearing
     B = BEARING
-    s_ax = vnorm((0.30, 0.42, -0.857))          # upper stub axis through the spherical support bearing
+    s_ax = vnorm((0.15, 0.21, -0.966))          # upper stub axis through the spherical support bearing (15 deg off the pad
+    #                                             normal, so the stub end clears the r 16 hole in the frame pad)
     Lj = along(PB, p, 0.128)                    # lower U-joint centre
     Uj = along(B, s_ax, -0.088)                 # upper U-joint centre
     d = vnorm(vsub(Uj, Lj))                     # intermediate shaft axis
@@ -545,34 +552,47 @@ def build(k):
     k.smooth(k.join("steering_intermediate_shaft", [sh, y1, y2]))
     cross("steering_ujoint_upper_cross", Uj, eC, eD)
     lug, seat = pinch("upper", Uj, s_ax, 0.036, eD)
-    stub = k.lathe("_stub", [(0, 0.044), (0.0080, 0.044), (0.0080, 0.097), (0.0072, 0.098), (0, 0.098)], Uj, s_ax, M["steel"], 24)
-    yoke("steering_ujoint_upper_yoke", Uj, s_ax, eD, M["steel"], [lug, stub])
+    # stub runs through the bearing ball and out through the frame pad hole: circlip groove behind the ball, then a
+    # splined end (to z 0.985) for the column to couple to
+    SB = 0.088                                  # Uj -> bearing centre
+    g0, g1, t_end = SB + 0.0142, SB + 0.0156, SB + 0.0259
+    stub = k.lathe("_stub", [(0, 0.044), (0.0080, 0.044), (0.0080, g0), (0.0062, g0), (0.0062, g1), (0.0074, g1), (0.0074, g1 + 0.0012), (0.0066, g1 + 0.0018),
+                             (0.0066, t_end - 0.0008), (0.0058, t_end), (0, t_end)], Uj, s_ax, M["steel"], 32)
+    teeth = []
+    for i in range(14):
+        a = 2 * math.pi * i / 14
+        o = vadd(vmul(eC, 0.0066 * math.cos(a)), vmul(eD, 0.0066 * math.sin(a)))
+        teeth.append(k.cyl(f"_stub_spline_{i}", vadd(along(Uj, s_ax, g1 + 0.0010), o), vadd(along(Uj, s_ax, t_end - 0.0010), o), 0.0010, M["steel"], seg=8))
+    yoke("steering_ujoint_upper_yoke", Uj, s_ax, eD, M["steel"], [lug, stub] + teeth)
+    clip = k.lathe("steering_shaft_circlip", [(0.0060, g0 + 0.0002), (0.0096, g0 + 0.0002), (0.0096, g1 - 0.0002), (0.0060, g1 - 0.0002)], Uj, s_ax, M["black"], 32)
+    k.boolean(clip, k.cyl("_clip_gap", along(Uj, s_ax, g0 + 0.0008), vadd(along(Uj, s_ax, g0 + 0.0008), vmul(eC, 0.02)), 0.0022, None, seg=8))
     k.fasten("steering_ujoint_upper_pinch", seat, eD, 0.006, 0.021)
 
     # support bearing block on the frame pad (front face z = 0.995), spherical insert, lock collar
     zc = B[2]
-    ring = k.lathe("_sb_ring", [(0.0165, PAD_Z0), (0.0265, PAD_Z0), (0.0265, PAD_Z0 + 0.010), (0.0275, PAD_Z0 + 0.011), (0.0275, PAD_Z1 - 0.0015), (0.0260, PAD_Z1),
-                                (0.0225, PAD_Z1), (0.0165, zc + 0.006), (0.0165, zc - 0.006)], (B[0], B[1], 0), (0, 0, 1), M["billet"], 64)
+    SB_BOLT_DX, PAD_T = 0.034, 0.008            # the frame pad's two holes are at x 0.300 +- 0.034; pad is z 0.987 .. 0.995
+    ring = k.lathe("_sb_ring", [(0.0165, PAD_Z0), (0.0250, PAD_Z0), (0.0250, PAD_Z1 - 0.0015), (0.0235, PAD_Z1),
+                                (0.0215, PAD_Z1), (0.0165, zc + 0.006), (0.0165, zc - 0.006)], (B[0], B[1], 0), (0, 0, 1), M["billet"], 64)
     fl = [ring]
     for i, s in enumerate((-1, 1)):                           # oval two-bolt flange: web + round ear each side (welded into the housing ring)
-        fl.append(k.box(f"_sb_web{i}", (B[0] + s * 0.0305, B[1], PAD_Z0 + 0.005), (0.021, 0.027, 0.010), M["billet"], r=0.0008))
-        fl.append(k.lathe(f"_sb_ear{i}", [(0, PAD_Z0), (0.0150, PAD_Z0), (0.0150, PAD_Z0 + 0.0092), (0.0142, PAD_Z0 + 0.010), (0, PAD_Z0 + 0.010)],
-                          (B[0] + s * 0.040, B[1], 0), (0, 0, 1), M["billet"], 40))
+        fl.append(k.box(f"_sb_web{i}", (B[0] + s * 0.0275, B[1], PAD_Z0 + 0.005), (0.019, 0.026, 0.010), M["billet"], r=0.0008))
+        fl.append(k.lathe(f"_sb_ear{i}", [(0, PAD_Z0), (0.0130, PAD_Z0), (0.0130, PAD_Z0 + 0.0092), (0.0122, PAD_Z0 + 0.010), (0, PAD_Z0 + 0.010)],
+                          (B[0] + s * SB_BOLT_DX, B[1], 0), (0, 0, 1), M["billet"], 40))
     k.smooth(k.join("steering_support_bearing_block", fl))
     k.lathe("steering_support_bearing_race", [(0.0130, zc - 0.006), (0.0168, zc - 0.006), (0.0168, zc + 0.006), (0.0130, zc + 0.006)], (B[0], B[1], 0), (0, 0, 1), M["steel"], 48)
     k.sphere("steering_support_spherical_bearing", B, 0.0136, M["chrome"], seg=32)
     k.lathe("steering_support_lock_collar", [(0.0077, -0.026), (0.0135, -0.026), (0.0135, -0.018), (0.0077, -0.018)], B, s_ax, M["blue"], 32)
     for i, s in enumerate((-1, 1)):
-        k.fasten(f"steering_support_block_{i}", (B[0] + s * 0.040, B[1], PAD_Z0 + 0.010), (0, 0, -1), 0.006, 0.010, nut=False)
+        k.fasten(f"steering_support_block_{i}", (B[0] + s * SB_BOLT_DX, B[1], PAD_Z0 + 0.010), (0, 0, -1), 0.008, 0.010 + PAD_T)   # nut + washer on the pad rear face
 
     # ================================================================== sway bar (one bent bar with flattened, drilled ends)
     E = (0.4985, 0.397, 1.446)
     Cn = (0.452, SWAY_Y, SWAY_Z)
     pts = fillet_path([(-E[0], E[1], E[2]), (-Cn[0], Cn[1], Cn[2]), Cn, E], 0.042, 12)
-    pieces = [k.tube("_sway_tube", pts, SWAY_R, M["purple"], seg=24, smooth_path=False)]
+    pieces = [k.tube("_sway_tube", pts, SWAY_R, M["steel"], seg=24, smooth_path=False)]
     for sx in (-1, 1):
         t = "r" if sx > 0 else "l"
-        pieces.append(k.box(f"_sway_swage_{t}", (sx * 0.4995, 0.3985, 1.437), (0.013, 0.0235, 0.026), M["purple"], r=0.003))
-        pieces.append(k.box(f"_sway_flat_{t}", (sx * LINK_TOP[0], LINK_TOP[1], 1.417), (0.005, 0.0235, 0.034), M["purple"]))
-        pieces.append(k.cyl(f"_sway_eye_{t}", (sx * (LINK_TOP[0] - 0.0025), LINK_TOP[1], LINK_TOP[2]), (sx * (LINK_TOP[0] + 0.0025), LINK_TOP[1], LINK_TOP[2]), 0.012, M["purple"], seg=40))
+        pieces.append(k.box(f"_sway_swage_{t}", (sx * 0.4995, 0.3985, 1.437), (0.013, 0.0235, 0.026), M["steel"], r=0.003))
+        pieces.append(k.box(f"_sway_flat_{t}", (sx * LINK_TOP[0], LINK_TOP[1], 1.417), (0.005, 0.0235, 0.034), M["steel"]))
+        pieces.append(k.cyl(f"_sway_eye_{t}", (sx * (LINK_TOP[0] - 0.0025), LINK_TOP[1], LINK_TOP[2]), (sx * (LINK_TOP[0] + 0.0025), LINK_TOP[1], LINK_TOP[2]), 0.012, M["steel"], seg=40))
     k.smooth(k.join("sway_bar_front", pieces))

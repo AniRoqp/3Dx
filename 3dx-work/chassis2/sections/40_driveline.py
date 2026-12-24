@@ -13,7 +13,7 @@ BELL_FL = 0.012                  # bellhousing front flange thickness
 BELL_Z0 = 0.800                  # bellhousing rear face = gearbox front face
 CASE_Z0, CASE_Z1 = 0.310, 0.788  # gearbox case rear face / front flange rear face
 CASE_X, CASE_Y0, CASE_Y1 = 0.082, 0.338, 0.512
-TAIL_Z0 = 0.100                  # tailhousing end
+TAIL_Z0 = 0.135                  # tailhousing end / seal collar face (PARTS caps it at z >= 0.10); leaves 36 mm of slip barrel exposed
 XM_TOP, XM_BOT, XM_Z = 0.265, 0.215, 0.450   # gearbox crossmember
 C1 = (0.0, 0.430, 0.075)         # front U-joint centre
 C2 = (0.0, 0.340, -0.950)        # rear U-joint centre
@@ -63,6 +63,21 @@ def build(k):
         """Smooth shading that keeps bevel steps crisp, so flat faces stay flat."""
         return k.smooth(ob, angle=a)
 
+    def flat_plate(ob, angle=18):
+        """Per-face normals for a machined plate: drop the bevel's custom normals (they smear across the
+        boolean n-gons), keep hole walls / bevel steps smooth-with-sharp-edges, shade the big faces flat."""
+        me = ob.data
+        for nm in ("custom_normal",):
+            a = me.attributes.get(nm)
+            if a is not None:
+                me.attributes.remove(a)
+        k.smooth(ob, angle=angle)
+        for p in me.polygons:
+            if p.area > 2e-4:
+                p.use_smooth = False
+        me.update()
+        return ob
+
     def bead(name, rz, deg, r, material):
         """Round cast rib lying on a surface of revolution about the gearbox axis."""
         return k.tube(name, [polar(rr, deg, zz) for rr, zz in rz], r, material, seg=12)
@@ -108,7 +123,7 @@ def build(k):
         hole(f"relief{i}", p[0], p[1], 0.016 if i % 2 == 0 else 0.010, 28)
     cut(plate, cutters)
     k.bevel(plate, 0.0012, 2, angle=40)
-    sm(plate)
+    flat_plate(plate)
 
     # plate -> frame tabs: 4 x M10, head on the plate front face, nut behind the 8 mm tab
     for sx, sd in ((1, "right"), (-1, "left")):
@@ -242,8 +257,37 @@ def build(k):
     pieces.append(k.cyl("_cover_breather_boss", (0.028, COV_Y1 - 0.001, 0.727), (0.028, COV_Y1 + 0.003, 0.727), 0.009, M["cast"], seg=32))
     sm(pieces[-1])
     cover = k.join("gearbox_top_cover", pieces)
+    CLIP_T = 0.002                                     # P-clip tab thickness under two of the left cover bolts
+    CLIP_BOLTS = {5: "speed_sensor", 6: "reverse_switch"}   # cov_bolts index -> lead it holds (x -0.054, z 0.365 / 0.460)
     for i, (x, z) in enumerate(cov_bolts):
-        k.fasten(f"top_cover_{i + 1}", (x, COV_Y1, z), (0, -1, 0), 0.006, COV_Y1 - COV_Y0, nut=False, thread=0.008)
+        up_ = CLIP_T if i in CLIP_BOLTS else 0.0
+        k.fasten(f"top_cover_{i + 1}", (x, COV_Y1 + up_, z), (0, -1, 0), 0.006, COV_Y1 - COV_Y0 + up_, nut=False, thread=0.008)
+
+    def lead_connector(tag, zc_):
+        """Moulded 2-pin connector on the end of a sensor lead, parked in a P-clip under a top-cover bolt.
+        The connector lies along z over the left case shoulder; lead enters from the rear (-z).
+        Returns the point where the lead enters the strain-relief boot."""
+        cx, cyy = -0.0725, COV_Y1 - 0.0005
+        o = (cx, cyy, zc_)
+        body = k.lathe(f"_con_body_{tag}", [(0, -0.026), (0.0034, -0.026), (0.0040, -0.020), (0.0046, -0.0195), (0.0046, -0.0165), (0.0040, -0.016),
+                                            (0.0046, -0.0155), (0.0046, -0.0125), (0.0040, -0.012), (0.0060, -0.008), (0.0060, 0.008), (0, 0.008)],
+                       o, Z, M["rubber"], 32)
+        sm(body)
+        head = k.box(f"_con_head_{tag}", (cx, cyy, zc_ + 0.016), (0.0135, 0.0105, 0.018), M["rubber"], r=0.0012)
+        # two pin cavities in the mating face
+        cut(head, [k.box(f"_con_cav_{tag}{j}", (cx + j * 0.0030, cyy, zc_ + 0.0235), (0.0036, 0.0050, 0.008), None) for j in (1, -1)])
+        latch = k.box(f"_con_latch_{tag}", (cx, cyy + 0.0060, zc_ + 0.0135), (0.0060, 0.0030, 0.011), M["rubber"], r=0.0008)
+        pins = [k.cyl(f"_con_pin_{tag}{j}", (cx + j * 0.0030, cyy, zc_ + 0.0185), (cx + j * 0.0030, cyy, zc_ + 0.0235), 0.0008, M["chrome"], seg=10) for j in (1, -1)]
+        k.join(f"{tag}_connector", [body, head, latch] + pins)
+        # P-clip: steel band round the connector barrel + flat tab under the cover bolt
+        band = k.lathe(f"_clip_band_{tag}", [(0.0058, -0.0045), (0.0075, -0.0045), (0.0075, 0.0045), (0.0058, 0.0045)], o, Z, M["steel"], 40)
+        tab = k.box(f"_clip_tab_{tag}", (-0.0555, COV_Y1 + CLIP_T / 2, zc_), (0.0210, CLIP_T, 0.0130), M["steel"])
+        k.boolean(band, tab, "UNION")
+        cut(band, [k.cyl(f"_clip_hole_{tag}", (-0.054, COV_Y1 - 0.01, zc_), (-0.054, COV_Y1 + 0.01, zc_), 0.0034, None, seg=16)])
+        band.name = f"{tag}_lead_p_clip"
+        band.data.name = band.name
+        sm(k.bevel(band, 0.0004, 1))
+        return (cx, cyy, zc_ - 0.0255)
     BR = (0.028, COV_Y1 + 0.003, 0.727)
     br = [k.lathe("_br_hex", [(0, 0), (0.007, 0), (0.007, 0.005), (0, 0.005)], BR, (0, 1, 0), M["steel"], 6),
           k.lathe("_br_cap", [(0, 0.0045), (0.0035, 0.0045), (0.0035, 0.009), (0.0075, 0.009), (0.0075, 0.014), (0.006, 0.0155), (0, 0.0155)],
@@ -297,8 +341,9 @@ def build(k):
 
     # ========================================================================= tailhousing
     TF = CASE_Z0 - 0.012
-    tail = zl("_tail_body", [(0, CASE_Z0), (0.085, CASE_Z0), (0.085, TF), (0.060, TF), (0.057, 0.290), (0.042, 0.160), (0.040, 0.126),
-                             (0.036, 0.122), (0.036, TAIL_Z0), (0.0305, TAIL_Z0), (0.0305, 0.112), (0.0215, 0.112), (0.0215, 0.215), (0, 0.215)], M["cast"], 72)
+    tail = zl("_tail_body", [(0, CASE_Z0), (0.085, CASE_Z0), (0.085, TF), (0.060, TF), (0.057, 0.290), (0.042, TAIL_Z0 + 0.060), (0.040, TAIL_Z0 + 0.026),
+                             (0.036, TAIL_Z0 + 0.022), (0.036, TAIL_Z0), (0.0305, TAIL_Z0), (0.0305, TAIL_Z0 + 0.012), (0.0215, TAIL_Z0 + 0.012),
+                             (0.0215, 0.245), (0, 0.245)], M["cast"], 72)
     tail_pts = [polar(0.073, 60 * i, 0) for i in range(6)]
     cut(tail, [k.cyl(f"_th{i}", (p[0], p[1], TF - 0.01), (p[0], p[1], CASE_Z0 + 0.01), 0.0045, None, seg=16) for i, p in enumerate(tail_pts)])
     sm(k.bevel(tail, 0.0012, 2, angle=30))
@@ -306,16 +351,17 @@ def build(k):
     for i in range(6):
         if i == 2 or i == 3:
             continue          # speed sensor boss between these
-        pieces.append(bead(f"_tail_rib{i}", [(0.0585, 0.292), (0.050, 0.225), (0.042, 0.158), (0.040, 0.128)], 30 + 60 * i, 0.0042, M["cast"]))
+        pieces.append(bead(f"_tail_rib{i}", [(0.0585, 0.292), (0.0505, 0.2445), (0.0425, TAIL_Z0 + 0.062), (0.0405, TAIL_Z0 + 0.028)], 30 + 60 * i, 0.0042, M["cast"]))
     SS = (-0.068, 0.430, 0.215)
     pieces.append(k.box("_tail_sensor_boss", (-0.050, 0.430, 0.215), (0.036, 0.036, 0.058), M["cast"], r=0.003))
-    pieces.append(zl("_tail_seal_band", [(0.0355, 0.104), (0.0385, 0.104), (0.0385, 0.118), (0.0355, 0.118)], M["cast"], 64))
+    pieces.append(zl("_tail_seal_band", [(0.0355, TAIL_Z0 + 0.004), (0.0385, TAIL_Z0 + 0.004), (0.0385, TAIL_Z0 + 0.018), (0.0355, TAIL_Z0 + 0.018)], M["cast"], 64))
     sm(pieces[-1])
     tail = k.join("gearbox_tailhousing", pieces)
     for i, p in enumerate(tail_pts):
         k.fasten(f"tailhousing_{i + 1}", (p[0], p[1], TF), (0, 0, 1), 0.008, CASE_Z0 - TF, nut=False)
     # output seal: steel shell pressed in the bore, rubber lip on the slip-yoke barrel
-    k.smooth(zl("output_seal", [(0.0188, 0.1035), (0.0225, 0.1010), (0.0308, 0.1010), (0.0308, 0.1115), (0.0245, 0.1115), (0.0245, 0.1060), (0.0188, 0.1075)],
+    k.smooth(zl("output_seal", [(0.0188, TAIL_Z0 + 0.0035), (0.0225, TAIL_Z0 + 0.0010), (0.0308, TAIL_Z0 + 0.0010), (0.0308, TAIL_Z0 + 0.0115), (0.0245, TAIL_Z0 + 0.0115),
+                                (0.0245, TAIL_Z0 + 0.0060), (0.0188, TAIL_Z0 + 0.0075)],
                 M["rubber"], 64))
     # speed sensor on the left boss: flange plate + body + connector, one M6
     sp = k.box("_ss_flange", (SS[0] - 0.0025, 0.430, 0.217), (0.005, 0.026, 0.050), M["rubber"])
@@ -324,9 +370,17 @@ def build(k):
     sb = k.lathe("_ss_body", [(0, 0.004), (0.0105, 0.004), (0.0105, 0.014), (0.0085, 0.0155), (0.0085, 0.024), (0, 0.024)], (SS[0], 0.430, 0.206), (-1, 0, 0), M["rubber"], 28)
     k.join("speed_sensor", [sp, sm(sb)])
     k.fasten("speed_sensor", (SS[0] - 0.005, 0.430, 0.234), (1, 0, 0), 0.006, 0.005, nut=False)
+    # speed sensor lead: up over the case shoulder to its own 2-pin connector, P-clipped to a top-cover bolt
     w0 = (SS[0] - 0.0235, 0.430, 0.206)
+    e_ss = lead_connector("speed_sensor", 0.365)
+    k.tube("speed_sensor_wire", [w0, (w0[0] - 0.008, 0.4305, 0.2065), (w0[0] - 0.016, 0.438, 0.212), (-0.109, 0.470, 0.245), (-0.103, 0.500, 0.285),
+                                 (-0.088, 0.518, 0.312), (e_ss[0] - 0.003, e_ss[1] + 0.001, e_ss[2] - 0.012), (e_ss[0], e_ss[1], e_ss[2] - 0.004), (e_ss[0], e_ss[1], e_ss[2] + 0.0003)],
+           0.0026, M["rubber"], seg=10)
+    # reverse switch: its own short pigtail to a second connector on the next cover bolt
     w1p = (REV[0] - 0.0210, REV[1], REV[2])
-    k.tube("speed_sensor_wire", [w0, (w0[0] - 0.008, 0.431, 0.207), (w0[0] - 0.016, 0.436, 0.216), (-0.110, 0.447, 0.262), (-0.112, 0.450, 0.330), (w1p[0] - 0.014, 0.438, 0.390), (w1p[0] - 0.007, 0.431, 0.399), w1p],
+    e_rs = lead_connector("reverse_switch", 0.460)
+    k.tube("reverse_switch_pigtail", [w1p, (w1p[0] - 0.008, 0.4305, 0.4005), (w1p[0] - 0.014, 0.440, 0.403), (-0.114, 0.475, 0.412), (-0.100, 0.505, 0.421),
+                                      (e_rs[0] - 0.006, e_rs[1] + 0.002, e_rs[2] - 0.008), (e_rs[0], e_rs[1], e_rs[2] - 0.004), (e_rs[0], e_rs[1], e_rs[2] + 0.0003)],
            0.0026, M["rubber"], seg=10)
 
     # ========================================================================= driveshaft
@@ -402,11 +456,17 @@ def build(k):
     slip = sy[0]
     for p in sy[1:]:
         k.boolean(slip, p, "UNION")
-    k.boolean(slip, k.lathe("_slip_barrel", [(0, 0.097), (0.0190, 0.097), (0.0190, 0.168), (0.0175, 0.170), (0.011, 0.170), (0.011, 0.120), (0, 0.120)], (0, C1[1], 0), Z, M["steel"], 48), "UNION")
+    k.boolean(slip, k.lathe("_slip_barrel", [(0, 0.097), (0.0190, 0.097), (0.0190, 0.203), (0.0175, 0.205), (0.011, 0.205), (0.011, 0.120), (0, 0.120)], (0, C1[1], 0), Z, M["steel"], 48), "UNION")
     k.boolean(slip, k.cyl("_slip_saddle", (-0.06, C1[1], C1[2]), (0.06, C1[1], C1[2]), BORE_R, None, seg=40))
     slip.name = "slip_yoke"
     slip.data.name = "slip_yoke"
     sm(slip)
+    # ground + polished barrel (the part that slides through the output seal)
+    slip.data.materials.append(M["chrome"])
+    for p in slip.data.polygons:
+        c = p.center                                  # Blender coords: (x, -z, y)
+        if -c.y > 0.0995 and math.hypot(c.x, c.z - C1[1]) < 0.0195:
+            p.material_index = 1
     straps("front", C1, 1)
     ujoint("front", C1, u)
     tube_yoke("driveshaft_front_yoke", C1, u, M["billet"])
