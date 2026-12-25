@@ -9,15 +9,18 @@ import math
 import os
 
 # ------------------------------------------------------------------ datums (PARTS.md)
-PATH = [(0.36, 0.40, 1.85), (0.36, 0.40, 0.95), (0.44, 0.40, 0.55),
-        (0.44, 0.40, -0.65), (0.40, 0.58, -1.00), (0.40, 0.58, -2.05)]
+PATH = [(0.36, 0.40, 1.85), (0.36, 0.40, 0.95), (0.52, 0.40, 0.55),
+        (0.52, 0.40, -0.65), (0.40, 0.58, -1.00), (0.40, 0.58, -2.05)]
+RX = 0.52                        # rail centreline |x| on the widened middle run (PARTS v3)
+RIN, ROUT = RX - 0.030, RX + 0.030
 RW, RH = 0.030, 0.050            # rail half width / half height
 CAGE_R = 0.022
 LF = (0.405, 0.270, 1.470)
 LR = (0.405, 0.270, 1.130)
 UF = (0.455, 0.520, 1.510)
 UR = (0.455, 0.520, 1.090)
-CT = (0.475, 0.750, 1.300)
+CT = (0.400, 0.750, 1.300)
+CL = (0.550, 0.224, 1.297)       # front coilover lower eye (front suspension's point; clearance only)
 LFP = (0.440, 0.305, -0.550)
 UFP = (0.330, 0.475, -0.690)
 STP = (0.505, 0.860, -1.310)
@@ -133,10 +136,10 @@ def _pw(z, table):
     return table[-1][1]
 
 
-def rail_cx(z): return _pw(z, [(0.95, 0.36), (0.55, 0.44), (-0.65, 0.44), (-1.00, 0.40)])
+def rail_cx(z): return _pw(z, [(0.95, 0.36), (0.55, RX), (-0.65, RX), (-1.00, 0.40)])
 def rail_cy(z): return _pw(z, [(-0.65, 0.40), (-1.00, 0.58)])
-def rail_in(z): return _pw(z, [(0.947, 0.33), (0.547, 0.41), (-0.65, 0.41), (-1.00, 0.37)])
-def rail_out(z): return _pw(z, [(0.953, 0.39), (0.553, 0.47), (-0.65, 0.47), (-1.00, 0.43)])
+def rail_in(z): return _pw(z, [(0.9442, 0.33), (0.5442, RIN), (-0.65, RIN), (-1.00, 0.37)])
+def rail_out(z): return _pw(z, [(0.9558, 0.39), (0.5558, ROUT), (-0.65, ROUT), (-1.00, 0.43)])
 def rail_top(z): return _pw(z, [(-0.638, 0.45), (-0.988, 0.63)])
 def rail_bot(z): return _pw(z, [(-0.662, 0.35), (-1.012, 0.53)])
 
@@ -255,6 +258,8 @@ def build(k):
                     _, pp, nn = target
                     den = dot(a, nn)
                     t = dot(sub(pp, O), nn) / den if abs(den) > 1e-6 else length(sub(end, far))
+                elif target[0] == "planes":     # convex corner of flat faces: the tube stops at the first one it meets
+                    t = min(dot(sub(pp, O), nn) / dot(a, nn) for pp, nn in target[1])
                 else:
                     _, Q, b, r2 = target
                     b = unit(b)
@@ -273,6 +278,19 @@ def build(k):
     # ============================================================================================ RAILS
     rings = rail_rings()
     rails = {}
+    # exact planes of the rail faces on the kick-up run (the run slopes in x AND y, so its faces are skewed)
+    _k3, _k4 = rings[3], rings[4]            # ring corners: inner-bottom, outer-bottom, outer-top, inner-top
+    kick_n = unit(cross(sub(_k4[3], _k3[3]), sub(_k3[2], _k3[3])))
+    if kick_n[1] < 0:
+        kick_n = mul(kick_n, -1)
+    KTOP = (_k3[3], kick_n)                  # top face
+    kin_n = unit(cross(sub(_k3[3], _k3[0]), sub(_k4[0], _k3[0])))
+    KIN = (_k3[0], kin_n)                    # inner face
+    MID_IN = ((RIN, 0.40, 0.0), (1.0, 0.0, 0.0))
+
+    def ktop_y(x, z):
+        p0, n = KTOP
+        return p0[1] - (n[0] * (x - p0[0]) + n[2] * (z - p0[2])) / n[1]
     for S in SIDES:
         vs, fs = [], []
         for ring in rings:
@@ -293,7 +311,7 @@ def build(k):
             k.boolean(rail, cut)
         # tapped holes for the sway bar bushing blocks (M8, blind, from the bottom face)
         for dz in (-0.028, 0.028):
-            S.drill(rail, (0.360, 0.336, 1.710 + dz), (0.360, 0.352, 1.710 + dz), hole_r(0.008))
+            S.drill(rail, (0.360, 0.336, 1.710 + dz), (0.360, 0.364, 1.710 + dz), hole_r(0.008))
         k.smooth(rail)
         rails[S] = rail
         frame.append(rail)
@@ -357,47 +375,49 @@ def build(k):
 
     # ============================================================================== GEARBOX CROSSMEMBER
     GB_Z = 0.450
+    GFX = RX - 0.025 - 0.008        # beam end / flange inner face: the 8 mm flange bolts flat on the upright's inner face
     for S in SIDES:
-        up = S.box("gearbox_xmember_upright", (0.440, 0.285, GB_Z), (0.050, 0.140, 0.050), bev=0.004, seg=3)
+        up = S.box("gearbox_xmember_upright", (RX, 0.285, GB_Z), (0.050, 0.140, 0.050), bev=0.004, seg=3)
         for y in (0.293, 0.322):
-            S.drill(up, (0.40, y, GB_Z), (0.48, y, GB_Z), hole_r(0.010))
+            S.drill(up, (RX - 0.04, y, GB_Z), (RX + 0.04, y, GB_Z), hole_r(0.010))
         frame.append(up)
-        frame.append(S.bead_rect("weld_gearbox_upright", "y", 0.350, 0.415, 0.465, 0.425, 0.475))
+        frame.append(S.bead_rect("weld_gearbox_upright", "y", 0.350, RX - 0.025, RX + 0.025, 0.425, 0.475))
         # fore/aft gussets upright -> rail bottom
         for sz in (-1, 1):
             z0 = GB_Z + sz * 0.025
-            frame.append(S.plate("gearbox_upright_gusset", "x", 0.437, 0.006,
+            frame.append(S.plate("gearbox_upright_gusset", "x", RX - 0.003, 0.006,
                                  [(z0 - sz * 0.004, 0.352), (z0 + sz * 0.055, 0.352), (z0 - sz * 0.004, 0.262)]))
-    beam = C.box("gearbox_xmember_beam", (0, 0.240, GB_Z), (0.814, 0.050, 0.050), bev=0.004, seg=3)
-    for x in (-0.33, -0.25, -0.17, 0.17, 0.25, 0.33):
+    beam = C.box("gearbox_xmember_beam", (0, 0.240, GB_Z), (2 * GFX, 0.050, 0.050), bev=0.004, seg=3)
+    for x in (-0.41, -0.33, -0.25, -0.17, 0.17, 0.25, 0.33, 0.41):
         C.drill(beam, (x, 0.240, GB_Z - 0.04), (x, 0.240, GB_Z + 0.04), 0.011)
     pad = C.plate("gearbox_mount_pad", "y", 0.255, 0.010,
                   hull(circ(-0.068, 0.4195, 0.012) + circ(0.068, 0.4195, 0.012) + circ(-0.068, 0.4805, 0.012) + circ(0.068, 0.4805, 0.012)))
     k.boolean(beam, pad, "UNION")
     gb_parts = [beam]
     for S in SIDES:
-        fl = S.plate("gearbox_xmember_flange", "x", 0.407, 0.008,
+        fl = S.plate("gearbox_xmember_flange", "x", GFX, 0.008,
                      hull([(0.420, 0.215), (0.480, 0.215)] + circ(0.432, 0.323, 0.012) + circ(0.468, 0.323, 0.012)),
                      holes=[(GB_Z, 0.293, hole_r(0.010)), (GB_Z, 0.322, hole_r(0.010))])
         gb_parts.append(fl)
         for z0 in (0.428, 0.468):
             gb_parts.append(S.plate("gearbox_xmember_flange_gusset", "z", z0, 0.004,
-                                    [(0.409, 0.262), (0.345, 0.262), (0.409, 0.279)], bev=0.0008))
-        gb_parts.append(S.bead_rect("weld_gearbox_flange", "x", 0.407, 0.425, 0.475, 0.215, 0.265))
+                                    [(GFX + 0.002, 0.262), (GFX - 0.062, 0.262), (GFX + 0.002, 0.279)], bev=0.0008))
+        gb_parts.append(S.bead_rect("weld_gearbox_flange", "x", GFX, 0.425, 0.475, 0.215, 0.265))
     for x in (-0.040, 0.040):   # mount bolts come up through the beam (driveline owns them)
         C.drill(beam, (x, 0.20, GB_Z), (x, 0.28, GB_Z), hole_r(0.010))
     k.join("gearbox_crossmember", gb_parts)
     for S in SIDES:
         for tag, y in (("lower", 0.293), ("upper", 0.322)):
-            k.fasten(f"gearbox_crossmember_{tag}{S.suf}", (S.sx * 0.407, y, GB_Z), (S.sx, 0, 0), 0.010, 0.058)
+            k.fasten(f"gearbox_crossmember_{tag}{S.suf}", (S.sx * GFX, y, GB_Z), (S.sx, 0, 0), 0.010, 0.058)
 
     # =================================================================================== MID CROSSMEMBER
     MZ = -0.65
-    mid_pts = [(-0.425, 0.40, MZ), (-0.26, 0.40, MZ), (-0.20, 0.495, MZ), (0.20, 0.495, MZ), (0.26, 0.40, MZ), (0.425, 0.40, MZ)]
+    MX = RIN + 0.015        # tube ends run 15 mm into the rails
+    mid_pts = [(-MX, 0.40, MZ), (-0.26, 0.40, MZ), (-0.20, 0.495, MZ), (0.20, 0.495, MZ), (0.26, 0.40, MZ), (MX, 0.40, MZ)]
     mid_poly, _, _ = fillet(mid_pts, 0.035, 8)
     frame.append(C.tube("mid_crossmember_tube", mid_poly, 0.025))
     for S in SIDES:
-        frame.append(S.bead_tube("weld_mid_xmember", (0.30, 0.40, MZ), (0.42, 0.40, MZ), 0.025, ("plane", (0.41, 0.40, MZ), (1, 0, 0))))
+        frame.append(S.bead_tube("weld_mid_xmember", (0.30, 0.40, MZ), (0.42, 0.40, MZ), 0.025, ("planes", (MID_IN, KIN))))
         # hump gusset under the bend (plate in the tube plane)
         frame.append(S.plate("mid_xmember_hump_gusset", "z", MZ - 0.003, 0.006,
                              [(0.205, 0.487), (0.262, 0.487), (0.262, 0.405), (0.250, 0.405)], bev=0.001))
@@ -414,7 +434,7 @@ def build(k):
 
     # ================================================================================ KICK-UP CROSSMEMBER
     KZ = -1.00
-    kick_x = C.box("kickup_crossmember", (0, 0.580, KZ), (0.75, 0.060, 0.050), bev=0.005, seg=3)
+    kick_x = C.box("kickup_crossmember", (0, 0.580, KZ), (0.766, 0.060, 0.050), bev=0.005, seg=3)
     for x in (-0.24, -0.12, 0.0, 0.12, 0.24):
         C.drill(kick_x, (x, 0.580, KZ - 0.04), (x, 0.580, KZ + 0.04), 0.015)
     frame.append(kick_x)
@@ -487,23 +507,36 @@ def build(k):
             # back web tying the two plates together + top strap
             frame.append(S.box(f"upper_arm_bracket_{tag}_web", (0.383, 0.474, Pt[2]), (0.006, 0.060, 0.062), bev=0.001))
             frame.append(S.box(f"upper_arm_bracket_{tag}_foot", (0.360, 0.4525, Pt[2]), (0.052, 0.005, 0.080), bev=0.001))
-        # coilover tower
-        arc = circ(CT[0], CT[1], 0.024, 28, 165, -135)
-        outline = ([(0.334, 0.440), (0.334, 0.500), (0.388, 0.735), (0.410, 0.757)] + arc +
-                   [(0.430, 0.722), (0.424, 0.690), (0.436, 0.600), (0.450, 0.500), (0.398, 0.430), (0.398, 0.365), (0.385, 0.365), (0.385, 0.440)])
-        holes = [(CT[0], CT[1], hole_r(0.012)), (0.393, 0.535, 0.024), (0.398, 0.615, 0.017), (0.402, 0.680, 0.010)]
+        # coilover tower: stands on the rail top, leans INBOARD and reaches back out to CT with an ear, so the
+        # leaning spring (r 0.052 about CL -> CT) has free room outboard of it. Everything more than 70 mm
+        # below CT along the damper axis stays >= 65 mm from that axis.
+        arc = circ(CT[0], CT[1], 0.024, 24, 120, -75)
+        inner = [(0.334, 0.440), (0.334, 0.470), (0.316, 0.660), (0.330, 0.735), (0.372, 0.772)]
+        outline = (inner + arc +
+                   [(0.385, 0.705), (0.352, 0.680), (0.362, 0.640), (0.392, 0.540), (0.398, 0.500),
+                    (0.398, 0.365), (0.385, 0.365), (0.385, 0.440)])
+        holes = [(CT[0], CT[1], hole_r(0.012)), (0.361, 0.535, 0.020), (0.346, 0.610, 0.014), (0.358, 0.722, 0.009)]
         for z0 in (CT[2] + 0.020, CT[2] - 0.020 - 0.007):
             frame.append(S.plate("shock_tower_plate", "z", z0, 0.007, outline, holes=holes))
             for zb in (z0, z0 + 0.007):
                 if abs(zb - CT[2]) > 0.024:
                     frame.append(S.bead("weld_shock_tower", [(0.336, 0.450, zb), (0.388, 0.450, zb)], 0.003))
                     frame.append(S.bead("weld_shock_tower", [(0.390, 0.445, zb), (0.390, 0.368, zb)], 0.003))
-        # inboard web closing the tower into a channel
-        frame.append(S.plate("shock_tower_web", "z", CT[2] - 0.022, 0.044,
-                             [(0.334, 0.448), (0.334, 0.500), (0.388, 0.735), (0.3935, 0.7335), (0.3395, 0.499), (0.3395, 0.448)], bev=0.001))
-        # top cap between the ears, inboard of the shock eye
-        frame.append(S.plate("shock_tower_cap", "z", CT[2] - 0.022, 0.044,
-                             [(0.388, 0.735), (0.410, 0.757), (0.436, 0.7625), (0.4365, 0.7575), (0.412, 0.752), (0.3935, 0.7335)], bev=0.001))
+        # inboard web + top cap closing the tower into a channel (one bent strip, 5.5 mm, between the plates)
+        wt = 0.0055
+        web = [(0.334, 0.448)] + inner[1:]
+        back = []
+        for i, q in enumerate(web):
+            a_ = web[max(i - 1, 0)]
+            b_ = web[min(i + 1, len(web) - 1)]
+            dx, dy = b_[0] - a_[0], b_[1] - a_[1]
+            ln = math.hypot(dx, dy)
+            back.append((q[0] + wt * dy / ln, q[1] - wt * dx / ln))
+        back[0] = (web[0][0] + wt, web[0][1])
+        frame.append(S.plate("shock_tower_web", "z", CT[2] - 0.022, 0.044, web + back[::-1], bev=0.001))
+        # stiffening lip along the outboard edge of the neck (keeps the two ears from spreading)
+        frame.append(S.plate("shock_tower_neck_tie", "z", CT[2] - 0.022, 0.044,
+                             [(0.3525, 0.6805), (0.3620, 0.6400), (0.3575, 0.6390), (0.3480, 0.6790)], bev=0.001))
         # fore/aft foot gussets on the rail top
         for sz in (-1, 1):
             z0 = CT[2] + sz * 0.0235
@@ -524,19 +557,42 @@ def build(k):
                           holes=[(0.300, y, hole_r(0.010))], bev=0.0015)
             frame.append(tab)
             frame.append(S.plate("mid_plate_tab_leg", "y", y - 0.015, 0.030,
-                                 [(0.3225, 0.9485), (0.3320, 0.9485), (0.3430, 0.895), (0.3360, 0.895)], bev=0.001))
-            frame.append(S.bead("weld_mid_plate_tab", [(0.3375, y - 0.014, 0.898), (0.3375, y + 0.014, 0.898)], 0.0022))
-            frame.append(S.bead("weld_mid_plate_tab", [(0.3295, y + 0.015, 0.947), (0.3395, y + 0.015, 0.899)], 0.0022))
+                                 [(0.3225, 0.9485), (0.3320, 0.9485), (0.3530, 0.895), (0.3460, 0.895)], bev=0.001))
+            frame.append(S.bead("weld_mid_plate_tab", [(0.3480, y - 0.014, 0.898), (0.3480, y + 0.014, 0.898)], 0.0022))
+            frame.append(S.bead("weld_mid_plate_tab", [(0.3295, y + 0.015, 0.946), (0.3490, y + 0.015, 0.899)], 0.0022))
         frame.append(S.plate("mid_plate_tab_gusset", "y", 0.397, 0.006,
-                             [(0.278, 0.9485), (0.3320, 0.9485), (0.3440, 0.890)], bev=0.001))
+                             [(0.278, 0.9485), (0.3320, 0.9485), (0.3540, 0.890)], bev=0.001))
 
-        # ---- lower 4-link frame clevis LFp (hangs under the rail) ------------------------------
-        outline = hull([(LFP[2] - 0.055, 0.357), (LFP[2] + 0.055, 0.357)] + circ(LFP[2], LFP[1], 0.022))
+        # ---- lower 4-link frame clevis LFp on a gusseted drop bracket ---------------------------
+        # (the rail is at |x| 0.49 .. 0.55 here; the clevis stays at |x| 0.44, inboard of it)
+        bz0, bz1 = LFP[2] - 0.060, LFP[2] + 0.060
+        bx0 = LFP[0] - 0.021 - 0.008 - 0.006
+        # mounting plate flat under the rail bottom, cantilevered inboard over the clevis
+        mp = S.plate("lower_link_bracket_top_plate", "y", 0.344, 0.006,
+                     [(bx0, bz0), (ROUT - 0.006, bz0), (ROUT - 0.006, bz1), (bx0, bz1)], holes=[(RX, bz0 + 0.022, 0.006), (RX, bz1 - 0.022, 0.006)])
+        frame.append(mp)
+        for tag, zz in (("rear", bz0 + 0.022), ("front", bz1 - 0.022)):      # plug welds through the plate into the rail
+            frame.append(S.cyl("lower_link_bracket_plug_weld", (RX, 0.3495, zz), (RX, 0.3425, zz), 0.0062, seg=20, r2=0.0045))
+        outline = hull([(LFP[2] - 0.055, 0.347), (LFP[2] + 0.055, 0.347)] + circ(LFP[2], LFP[1], 0.022))
         for i, x0 in enumerate((LFP[0] - 0.021 - 0.008, LFP[0] + 0.021)):
             frame.append(S.plate("lower_link_frame_clevis_plate", "x", x0, 0.008, outline, holes=[(LFP[2], LFP[1], hole_r(0.012))]))
             xb = x0 if i == 0 else x0 + 0.008
-            frame.append(S.bead("weld_lower_link_clevis", [(xb, 0.350, LFP[2] - 0.052), (xb, 0.350, LFP[2] + 0.052)], 0.003))
-        frame.append(S.box("lower_link_clevis_front_strap", (LFP[0], 0.328, LFP[2] + 0.0455), (0.058, 0.048, 0.005), bev=0.001))
+            frame.append(S.bead("weld_lower_link_clevis", [(xb, 0.344, LFP[2] - 0.052), (xb, 0.344, LFP[2] + 0.052)], 0.003))
+        frame.append(S.box("lower_link_clevis_front_strap", (LFP[0], 0.325, LFP[2] + 0.0455), (0.058, 0.042, 0.005), bev=0.001))
+        # upper gussets: top plate -> rail inner face (above the plate, fore and aft)
+        # (the rear one stays below the hourglass brace, which lands on the rail face right above it)
+        for z0, gy in ((bz0 + 0.004, 0.376), (bz1 - 0.009, 0.428)):
+            frame.append(S.plate("lower_link_bracket_gusset", "z", z0, 0.005,
+                                 [(RIN + 0.002, 0.349), (RIN + 0.002, gy), (bx0 + 0.004, 0.349)], bev=0.001))
+            for zb in (z0, z0 + 0.005):
+                frame.append(S.bead("weld_lower_link_gusset", [(RIN, 0.354, zb), (RIN, gy - 0.004, zb)], 0.0022))
+        # lower gussets: outer clevis plate -> underside of the top plate below the rail (clear of the pivot bolt)
+        for z0 in (LFP[2] + 0.043, LFP[2] - 0.055):
+            frame.append(S.plate("lower_link_bracket_brace", "z", z0, 0.005,
+                                 [(LFP[0] + 0.027, 0.3455), (ROUT - 0.010, 0.3455), (LFP[0] + 0.027, 0.296)], bev=0.001))
+        # welds: plate to the rail's inner/bottom edge and along the outer edge
+        frame.append(S.bead("weld_lower_link_bracket", [(RIN - 0.001, 0.351, bz0 + 0.010), (RIN - 0.001, 0.351, bz1 - 0.010)], 0.003))
+        frame.append(S.bead("weld_lower_link_bracket", [(ROUT - 0.005, 0.348, bz0 + 0.004), (ROUT - 0.005, 0.348, bz1 - 0.004)], 0.0026))
 
         # ---- ARB end link tab (under the kicked-up rail) --------------------------------------
         frame.append(S.plate("arb_link_tab", "x", ARB[0] - 0.0025, 0.005,
@@ -551,11 +607,11 @@ def build(k):
         for zb in (-1.1225, -1.1175):
             frame.append(S.bead("weld_rear_hose_tab", [(0.370, 0.534, zb), (0.370, 0.566, zb)], 0.0022))
 
-        # ---- exhaust hanger tab (rail inner face) ---------------------------------------------
+        # ---- exhaust hanger tab (rail inner face |x| 0.49; spans |x| 0.420 .. 0.495) ------------
         frame.append(S.plate("exhaust_hanger_tab", "z", -0.3525, 0.005,
-                             hull([(0.416, 0.347), (0.416, 0.385)] + circ(0.385, 0.365, 0.020)), holes=[(0.385, 0.365, 0.005)], bev=0.001))
+                             hull([(0.495, 0.343), (0.495, 0.389)] + circ(0.440, 0.365, 0.020)), holes=[(0.440, 0.365, 0.005)], bev=0.001))
         for zb in (-0.3525, -0.3475):
-            frame.append(S.bead("weld_exhaust_tab", [(0.410, 0.352, zb), (0.410, 0.384, zb)], 0.0022))
+            frame.append(S.bead("weld_exhaust_tab", [(RIN, 0.346, zb), (RIN, 0.387, zb)], 0.0022))
 
     # ---- track bar frame clevis PF (right only), hangs under the kicked-up rail ---------------
     outline = hull([(0.372, 0.537), (0.431, 0.537)] + circ(PF[0], PF[1], 0.022))
@@ -579,14 +635,14 @@ def build(k):
     NODE = (0.145, 0.400, -0.250)
     LOOP_BX = 0.110     # loop bolt line; the ears stop at |x| 0.1215, short of the brace tubes (inboard surface 0.1235)
     for S in SIDES:
-        for tag, end in (("front", (0.420, 0.400, 0.500)), ("rear", (0.420, 0.400, -0.620))):
+        for tag, end in (("front", (RIN + 0.010, 0.400, 0.500)), ("rear", (RIN + 0.010, 0.400, -0.620))):
             d = unit(sub(end, NODE))
             frame.append(S.cyl(f"hourglass_brace_{tag}", sub(NODE, mul(d, 0.008)), end, 0.020))
-            frame.append(S.bead_tube("weld_hourglass", NODE, end, 0.020, ("plane", (0.41, 0.40, end[2]), (1, 0, 0))))
+            frame.append(S.bead_tube("weld_hourglass", NODE, end, 0.020, ("planes", (MID_IN, KIN))))
             # flat gusset at the rail
             sz = 1 if tag == "front" else -1
             frame.append(S.plate("hourglass_rail_gusset", "y", 0.397, 0.006,
-                                 [(0.412, end[2] - sz * 0.085), (0.412, end[2] - sz * 0.015), (0.375, end[2] - sz * 0.090)], bev=0.001))
+                                 [(RIN + 0.002, end[2] - sz * 0.085), (RIN + 0.002, end[2] - sz * 0.015), (RIN - 0.035, end[2] - sz * 0.090)], bev=0.001))
         # node mitre weld (seam between the two braces, outboard side only: keeps the bolt seats clean)
         frame.append(S.bead("weld_hourglass_node", [(0.145 + 0.0205 * math.cos(a), 0.400 + 0.0205 * math.sin(a), -0.250)
                                                      for a in [math.radians(-70 + 10 * j) for j in range(15)]], 0.003))
@@ -704,10 +760,11 @@ def build(k):
 
     # ======================================================================================= BACK-HALF CAGE
     r = CAGE_R
-    def main_leg_x(y): return 0.432 + (y - 0.492) * (0.40 - 0.432) / (1.02 - 0.492)
+    MFX = 0.496     # main hoop foot |x| on the rail top at z -0.72
+    def main_leg_x(y): return MFX + (y - 0.492) * (0.40 - MFX) / (1.02 - 0.492)
     def rear_leg_x(y): return 0.40 + (y - 0.63) * (0.38 - 0.40) / (0.95 - 0.63)
 
-    mh_pts = [(0.4338, 0.462, MAIN_Z), (0.40, 1.02, MAIN_Z), (-0.40, 1.02, MAIN_Z), (-0.4338, 0.462, MAIN_Z)]
+    mh_pts = [(main_leg_x(0.462), 0.462, MAIN_Z), (0.40, 1.02, MAIN_Z), (-0.40, 1.02, MAIN_Z), (-main_leg_x(0.462), 0.462, MAIN_Z)]
     mh_poly, mh_mid, mh_tan = fillet(mh_pts, 0.075, 10)
     cage.append(C.tube("main_hoop", mh_poly, r, CG))
     rh_pts = [(0.4012, 0.610, REAR_Z), (0.38, 0.95, REAR_Z), (-0.38, 0.95, REAR_Z), (-0.4012, 0.610, REAR_Z)]
@@ -715,22 +772,29 @@ def build(k):
     cage.append(C.tube("rear_hoop", rh_poly, r, CG))
     M1, M2 = mh_mid[0], rh_mid[0]          # right-hand bend midpoints
     T1, T2 = mh_tan[0], rh_tan[0]
-    kick_n = unit((0.0, 0.35, 0.18))       # normal of the rail top on the kick-up
     for S in SIDES:
         # hoop feet
-        cage.append(S.bead_tube("weld_main_hoop_foot", (main_leg_x(0.60), 0.60, MAIN_Z), (0.4338, 0.462, MAIN_Z), r,
-                                ("plane", add((0.432, 0.4922, MAIN_Z), mul(kick_n, 0.005)), kick_n), CG))
+        cage.append(S.bead_tube("weld_main_hoop_foot", (main_leg_x(0.60), 0.60, MAIN_Z), (main_leg_x(0.462), 0.462, MAIN_Z), r,
+                                ("plane", add(KTOP[0], mul(kick_n, 0.005)), kick_n), CG))
         fz0, fz1 = MAIN_Z - 0.046, MAIN_Z + 0.050
-        cage.append(prism(S.nm("main_hoop_foot_plate"),
-                          [S.P((x, rail_top(z) - 0.001, z)) for x, z in ((0.404, fz0), (0.460, fz0), (0.460, fz1), (0.404, fz1))],
-                          mul(kick_n, 0.006), CG))
+        def ftx(z): return RX - 0.12 * (-0.638 - z) / 0.35          # centre of the rail top face on the kick-up
+        fcorn = [(ftx(fz0) - 0.027, fz0), (ftx(fz0) + 0.027, fz0), (ftx(fz1) + 0.027, fz1), (ftx(fz1) - 0.027, fz1)]
+        cage.append(prism(S.nm("main_hoop_foot_plate"), [S.P((x, ktop_y(x, z) - 0.001, z)) for x, z in fcorn],
+                          S.P(mul(kick_n, 0.006)), CG))
         k.bevel(cage[-1], 0.0015, 2)
-        cage.append(S.bead("weld_main_hoop_plate", [(x, rail_top(z) + 0.001, z) for x, z in ((0.404, fz0), (0.460, fz0), (0.460, fz1), (0.404, fz1))],
-                           0.0028, CG, closed=True))
-        # gusset between the forward brace and the hoop leg
-        cage.append(S.plate("forward_brace_gusset", "x", 0.4085, 0.004,
-                            [(MAIN_Z + 0.004, 0.905), (MAIN_Z + 0.100, 0.838), (MAIN_Z + 0.004, 0.812)], holes=[(MAIN_Z + 0.036, 0.853, 0.011)],
-                            bev=0.0008, material=CG))
+        cage.append(S.bead("weld_main_hoop_plate", [(x, ktop_y(x, z) + 0.001, z) for x, z in fcorn], 0.0028, CG, closed=True))
+        # gusset between the forward brace and the hoop leg, in the plane of the two tubes
+        fb0 = (main_leg_x(0.900), 0.900, MAIN_Z)
+        fb1 = (RX, 0.430, -0.050)
+        leg_dir = unit(sub(mh_pts[1], mh_pts[0]))
+        fb_d = unit(sub(fb1, fb0))
+        g_a, g_b, g_c = add(fb0, mul(leg_dir, 0.005)), add(fb0, mul(fb_d, 0.150)), add(fb0, mul(leg_dir, -0.090))
+        g_n = unit(cross(sub(g_b, g_a), sub(g_c, g_a)))
+        fbg = prism(S.nm("forward_brace_gusset"), [S.P(sub(q, mul(g_n, 0.002))) for q in (g_a, g_b, g_c)], S.P(mul(g_n, 0.004)), CG)
+        g_h = add(fb0, mul(unit(sub(fb_d, leg_dir)), 0.074))         # on the bisector, clear of both tubes
+        k.boolean(fbg, k.cyl(uniq("_cut"), S.P(sub(g_h, mul(g_n, 0.01))), S.P(add(g_h, mul(g_n, 0.01))), 0.009, CG, seg=32))
+        k.bevel(fbg, 0.0008, 2)
+        cage.append(fbg)
         # gusset between the rear stay and the rear hoop leg
         # (moved to the TOP/inboard side of the joint, in the plane of the top bar and the stay: the remote
         #  reservoir of the rear suspension stands directly under the stay behind the hoop leg, so the volume
@@ -756,14 +820,11 @@ def build(k):
         cage.append(S.box("rear_stay_foot_plate", (0.400, 0.6325, -2.000), (0.056, 0.005, 0.090), CG, bev=0.0015))
         cage.append(S.bead_tube("weld_rear_stay_foot", M2, stay_end, r, ("plane", (0.40, 0.635, -2.0), (0, 1, 0)), CG))
         # forward braces to the rails at z -0.05
-        fb0 = (main_leg_x(0.900), 0.900, MAIN_Z)
-        fb1 = (0.440, 0.430, -0.050)
-        leg_dir = unit(sub(mh_pts[1], mh_pts[0]))
         cage.append(S.cyl("cage_forward_brace", fb0, fb1, r, CG))
         cage.append(S.bead_tube("weld_forward_brace", fb1, fb0, r, ("cyl", fb0, leg_dir, r), CG))
-        cage.append(S.box("forward_brace_foot_plate", (0.440, 0.4525, -0.063), (0.056, 0.005, 0.120), CG, bev=0.0015))
-        cage.append(S.bead_tube("weld_forward_brace_foot", fb0, fb1, r, ("plane", (0.44, 0.455, -0.05), (0, 1, 0)), CG))
-        cage.append(S.bead_rect("weld_forward_brace_plate", "y", 0.451, 0.412, 0.468, -0.123, -0.003, CG, r=0.0025))
+        cage.append(S.box("forward_brace_foot_plate", (RX, 0.4525, -0.063), (0.056, 0.005, 0.120), CG, bev=0.0015))
+        cage.append(S.bead_tube("weld_forward_brace_foot", fb0, fb1, r, ("plane", (RX, 0.455, -0.05), (0, 1, 0)), CG))
+        cage.append(S.bead_rect("weld_forward_brace_plate", "y", 0.451, RX - 0.028, RX + 0.028, -0.123, -0.003, CG, r=0.0025))
         # side diagonals: main hoop leg (high) -> rear hoop leg (low)
         sd0 = (main_leg_x(0.945), 0.945, MAIN_Z)
         sd1 = (rear_leg_x(0.675), 0.675, REAR_Z)

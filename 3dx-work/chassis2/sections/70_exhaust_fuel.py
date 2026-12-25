@@ -19,7 +19,7 @@ SLIP_END_Z = -0.060
 MUF_NECK_Z0 = -0.020
 VB2_Z = -0.605                                  # V-band 2 joint plane
 TIP_END = (0.360, 0.215, -0.940)                # end-face centre of the turn-out
-HANGER = (0.385, 0.365, -0.350)                 # frame tab hole
+HANGER = (0.440, 0.365, -0.350)                 # frame tab hole (PARTS v3)
 TAB_HALF_T = 0.0025
 
 CELL_X, CELL_Y0, CELL_Y1, CELL_Z0, CELL_Z1 = 0.260, 0.575, 0.815, -1.940, -1.560
@@ -28,10 +28,10 @@ PAD_Z_F, PAD_Z_R = -1.540, -1.960
 SURGE = (0.325, 0.575, -1.600)
 SURGE_R, SURGE_H = 0.035, 0.200
 
-RAIL = [(0.36, 0.40, 1.85), (0.36, 0.40, 0.95), (0.44, 0.40, 0.55), (0.44, 0.40, -0.65),
-        (0.40, 0.58, -1.00), (0.40, 0.58, -2.05)]
-RAIL_HALF_W = 0.030
-KICK_ADJ = 0.0008
+RAIL = [(0.36, 0.40, 1.85), (0.36, 0.40, 0.95), (0.52, 0.40, 0.55), (0.52, 0.40, -0.65),
+        (0.40, 0.58, -1.00), (0.40, 0.58, -2.05)]          # PARTS v3: middle run widened to |x| 0.52
+RAIL_HALF_W, RAIL_HALF_H = 0.030, 0.050
+MID_FACE = 0.490                                # rail inner face |x| on the middle run
 
 FUEL_R = 0.0065
 BRAKE_R = 0.0025
@@ -116,37 +116,77 @@ def at_z(path, z):
 
 
 # ----------------------------------------------------------------------------- rail geometry (frame datum)
-def rail_at(z):
-    """Right-hand rail: centre point, horizontal outward normal, tangent (towards the rear)."""
-    for a, b in zip(RAIL, RAIL[1:]):
-        if b[2] <= z <= a[2]:
-            f = (a[2] - z) / (a[2] - b[2])
-            c = A(a, M(S(b, a), f))
-            t = N(S(b, a))
-            n = N((-t[2], 0.0, t[0]))
-            return c, n, t
+# The frame builds each rail as a box swept through RAIL with mitre planes at the nodes; its inner face is one
+# plane per run (vertical on the level runs, skewed on the kick-up, which slopes in x AND y).  The same planes
+# are rebuilt here so lines and clips sit exactly on the faces.
+def _rail_rings():
+    rings = []
+    for i, P in enumerate(RAIL):
+        if i in (0, len(RAIL) - 1):
+            mm = (0.0, 0.0, 1.0)
+        else:
+            mm = N(A(N(S(P, RAIL[i - 1])), N(S(RAIL[i + 1], P))))
+        rings.append([(P[0] + a, P[1] + b, P[2] - (a * mm[0] + b * mm[1]) / mm[2])
+                      for a, b in ((-RAIL_HALF_W, -RAIL_HALF_H), (RAIL_HALF_W, -RAIL_HALF_H),
+                                   (RAIL_HALF_W, RAIL_HALF_H), (-RAIL_HALF_W, RAIL_HALF_H))])
+    return rings
+
+
+def _inner_planes():
+    rings, out = _rail_rings(), []
+    for i in range(len(RAIL) - 1):
+        a, b, c = rings[i][0], rings[i][3], rings[i + 1][0]
+        n = N(X(S(b, a), S(c, a)))
+        out.append((a, n if n[0] < 0 else M(n, -1)))        # normal points inboard (right-hand rail)
+    return out
+
+
+PLANES = _inner_planes()
+
+
+def run_of(z):
+    for i in range(len(RAIL) - 1):
+        if RAIL[i + 1][2] <= z <= RAIL[i][2]:
+            return i
     raise ValueError(z)
+
+
+def rail_cy(z):
+    a, b = RAIL[run_of(z)], RAIL[run_of(z) + 1]
+    return a[1] + (b[1] - a[1]) * (a[2] - z) / (a[2] - b[2])
+
+
+def face_pt(z, y, off, sx):
+    """Point `off` inboard of the rail inner face at height y, station z."""
+    a, n = PLANES[run_of(z)]
+    x = a[0] - (n[1] * (y - a[1]) + n[2] * (z - a[2])) / n[0]
+    return (sx * (x + n[0] * off), y + n[1] * off, z + n[2] * off)
 
 
 def rail_pt(z, off, dy, sx):
     """Point `off` inboard of the rail inner face, dy above the rail centreline."""
-    c, n, _ = rail_at(z)
-    adj = KICK_ADJ if -1.0 < z < -0.65 else 0.0      # the frame's kick-up face sits a hair inboard (measured)
-    p = S(c, M(n, RAIL_HALF_W + off + adj))
-    return (sx * p[0], p[1] + dy, p[2])
+    return face_pt(z, rail_cy(z) + dy, off, sx)
+
+
+def rail_nt(z, sx):
+    """Inner face at z: unit normal pointing INTO the rail, unit tangent along the run (towards the rear)."""
+    i = run_of(z)
+    _, n = PLANES[i]
+    d = N(S(RAIL[i + 1], RAIL[i]))
+    t = N(S(d, M(n, D(d, n))))
+    return (-sx * n[0], -n[1], -n[2]), (sx * t[0], t[1], t[2])
 
 
 def rail_path(z0, z1, off, dy, sx):
     """Offset polyline along the inner face from z0 to z1 (either direction), mitred at the rail corners."""
     pts = []
     for i in range(1, len(RAIL) - 1):
-        zc = RAIL[i][2]
-        if min(z0, z1) < zc < max(z0, z1):
-            t1, t2 = N(S(RAIL[i], RAIL[i - 1])), N(S(RAIL[i + 1], RAIL[i]))
-            n1, n2 = N((-t1[2], 0.0, t1[0])), N((-t2[2], 0.0, t2[0]))
-            mm = M(A(n1, n2), 1.0 / (1.0 + D(n1, n2)))
-            p = S(RAIL[i], M(mm, RAIL_HALF_W + off))
-            pts.append((sx * p[0], p[1] + dy, p[2]))
+        if min(z0, z1) < RAIL[i][2] < max(z0, z1):
+            (a1, n1), (a2, n2) = PLANES[i - 1], PLANES[i]
+            y = RAIL[i][1] + dy
+            r1, r2 = off + D(a1, n1) - n1[1] * y, off + D(a2, n2) - n2[1] * y
+            det = n1[0] * n2[2] - n1[2] * n2[0]
+            pts.append((sx * (r1 * n2[2] - n1[2] * r2) / det, y, (n1[0] * r2 - r1 * n2[0]) / det))
     if z1 > z0:
         pts.reverse()
     return [rail_pt(z0, off, dy, sx)] + pts + [rail_pt(z1, off, dy, sx)]
@@ -284,8 +324,7 @@ def exhaust(k, sx, m):
     # sensor pigtail: braided lead up and across to a connector P-clipped on the rail inner face
     top = A(po, (0, 0.080, 0))
     CR, CZ = 0.006, 0.720
-    _, rn, rt = rail_at(CZ)
-    rn, rt = (sx * rn[0], rn[1], rn[2]), (sx * rt[0], rt[1], rt[2])
+    rn, rt = rail_nt(CZ, sx)
     pc = rail_pt(CZ, CR + 0.0016, 0.0, sx)
     cf = S(pc, M(rt, 0.024))                         # connector front end (rt points to the rear)
     lead = k.tube(f"_o2l_{sd}", [S(top, (0, 0.0005, 0)), A(top, (0, 0.012, 0)), (top[0] + sx * 0.022, top[1] + 0.026, top[2] - 0.008),
@@ -647,8 +686,7 @@ def fuel_system(k, m, pe, de, re_, rd):
     z_end = 0.880
     pts = [S(e4, (0, 0, 0.0006)), A(e4, (0, 0, 0.016)), (0.352, 0.652, -1.468)]
     pts += rail_path(-1.425, -1.105, OFF, DY, 1)
-    h1, h2 = rail_pt(-1.062, OFF, 0, 1), rail_pt(-0.948, OFF, 0, 1)
-    pts += [(h1[0], hop_y, h1[2]), (h2[0], hop_y, h2[2])]          # hop over the kick-up crossmember
+    pts += [face_pt(-1.062, hop_y, OFF, 1), face_pt(-0.948, hop_y, OFF, 1)]          # hop over the kick-up crossmember
     pts += rail_path(-0.900, 0.835, OFF, DY, 1)
     pts += [rail_pt(0.857, OFF + 0.016, DY, 1), rail_pt(z_end, OFF + 0.016, DY, 1)]     # swing off the rail for the fitting
     fpath = fillet_path(pts, 0.030)
@@ -659,8 +697,8 @@ def fuel_system(k, m, pe, de, re_, rd):
     k.lathe("fuel_feed_line_end_cap", [(0, 0), (0.0062, 0), (0.0062, 0.004), (0.0088, 0.004), (0.0088, 0.013), (0.0072, 0.0145), (0, 0.0145)],
             A(pend, M(tend, 0.0334)), tend, blue, 6)
     for i, z in enumerate((0.800, 0.640, 0.300, 0.050, -0.200, -0.440, -0.800, -1.160, -1.330)):
-        c, n, t = rail_at(z)
-        pclip(k, f"fuel_line_clip_{i + 1:02d}", rail_pt(z, OFF, DY, 1), t, n, FUEL_R, 0.005, steel)
+        p, t = at_z(fpath, z)
+        pclip(k, f"fuel_line_clip_{i + 1:02d}", p, t, rail_nt(z, 1)[0], FUEL_R, 0.005, steel)
 
 
 # ============================================================================= brake hard line (left rail)
@@ -669,96 +707,106 @@ def brake_line(k, m):
     sx = -1
     FIT_Z = 1.1025                                   # the rear bulkhead fittings (rear suspension) start at z -1.102
     OFF, DY = BRAKE_R + 0.0016, 0.0425
-    FACE = -0.410                                    # left rail inner face on the middle run
-    PX, PY = -0.399, 0.405                           # port axis of tee and valve
+    FACE = -MID_FACE                                 # left rail inner face on the middle run
+    PX, PY = FACE + 0.011, 0.405                     # port axis of tee and valve
+    TEE_X, PV_X = FACE + 0.022, FACE + 0.030         # inboard faces of tee and valve
 
     XPY, XPZ = 0.386, 0.320                          # crossover port face under the tee (the hourglass brace passes inboard)
-    FRONT_FIT_Z = 0.985                              # front bulkhead fittings (brakes section) end at z 0.988; our envelope stops at 0.985
+    HOSE_X, HOSE_Y = 0.410, 0.410                    # front hose tabs (outboard of the horn, PARTS.md)
+    FRONT_FIT_Z = 0.9885                             # front bulkhead fittings (brakes section) start at z 0.988: 0.5 mm thread overlap
 
     def hard(name, pts, rad=0.012):
-        return pipe(k, name, fillet_path(pts, rad, math.radians(12)), BRAKE_R, line, seg=12)
+        path = fillet_path(pts, rad, math.radians(12))
+        return pipe(k, name, path, BRAKE_R, line, seg=12), path
 
-    def mirror_n(n):
-        return (sx * n[0], n[1], n[2])
+    def rail_clip(name, path, z, side, up=False):
+        p, t = at_z(path, z)
+        pclip(k, name, p, t, rail_nt(z, side)[0], BRAKE_R, 0.004, steel, up=up)
 
     # junction tee (inlet from the master cylinder on top, front and rear outlets)
-    tee = [k.box("_tee", ((FACE - 0.388) / 2, 0.409, 0.320), (0.022, 0.038, 0.050), billet, r=0.0015),
+    tee = [k.box("_tee", ((FACE + TEE_X) / 2, 0.409, 0.320), (TEE_X - FACE, 0.038, 0.050), billet, r=0.0015),
            k.cyl("_tee_bf", (PX, PY, 0.344), (PX, PY, 0.348), 0.0075, billet, seg=24),
            k.cyl("_tee_br", (PX, PY, 0.296), (PX, PY, 0.292), 0.0075, billet, seg=24),
            k.cyl("_tee_bt", (PX, 0.427, 0.333), (PX, 0.431, 0.333), 0.0075, billet, seg=24),
            k.cyl("_tee_bx", (PX, 0.391, XPZ), (PX, XPY, XPZ), 0.0075, billet, seg=24)]      # 4th port (bottom): front crossover
     k.join("brake_junction_tee", tee)
-    k.fasten("brake_junction_tee", (-0.388, 0.418, 0.308), (-1, 0, 0), 0.006, 0.022, nut=False)
+    k.fasten("brake_junction_tee", (TEE_X, 0.418, 0.308), (-1, 0, 0), 0.006, TEE_X - FACE, nut=False)
     # proportioning valve
-    body = k.box("_pv_body", ((FACE - 0.380) / 2, 0.4065, 0.190), (0.030, 0.043, 0.080), billet, r=0.002)
+    body = k.box("_pv_body", ((FACE + PV_X) / 2, 0.4065, 0.190), (PV_X - FACE, 0.043, 0.080), billet, r=0.002)
     knob = k.lathe("_pv_knob", [(0, 0), (0.0075, 0), (0.0075, 0.008), (0.005, 0.008), (0.005, 0.014), (0.0115, 0.014), (0.0115, 0.028),
-                                (0.0095, 0.030), (0, 0.030)], (-0.380, 0.398, 0.190), (1, 0, 0), m["black"], 40)
+                                (0.0095, 0.030), (0, 0.030)], (PV_X, 0.398, 0.190), (1, 0, 0), m["black"], 40)
     for i in range(10):
         a = math.radians(36 * i)
         yy, zz = 0.398 + 0.0125 * math.cos(a), 0.190 + 0.0125 * math.sin(a)
-        k.boolean(knob, k.cyl(f"_pv_fl{i}", (-0.368, yy, zz), (-0.345, yy, zz), 0.0022, m["black"], seg=12))
+        k.boolean(knob, k.cyl(f"_pv_fl{i}", (PV_X + 0.012, yy, zz), (PV_X + 0.035, yy, zz), 0.0022, m["black"], seg=12))
     barrel = k.lathe("_pv_barrel", [(0, -0.046), (0.0075, -0.046), (0.0075, -0.042), (0.010, -0.041), (0.010, 0.041), (0.0075, 0.042),
                                     (0.0075, 0.046), (0, 0.046)], (PX, PY, 0.190), (0, 0, 1), billet, 32)
     k.join("brake_proportioning_valve", [body, knob, barrel])
     for i, z in enumerate((0.163, 0.217)):
-        k.fasten(f"brake_proportioning_valve_{i + 1}", (-0.380, 0.4195, z), (-1, 0, 0), 0.006, 0.030, nut=False)
+        k.fasten(f"brake_proportioning_valve_{i + 1}", (PV_X, 0.4195, z), (-1, 0, 0), 0.006, PV_X - FACE, nut=False)
 
     # tee -> valve
-    k.join("brake_line_tee_to_valve", [hard("_bl_tv", [(PX, PY, 0.2925), (PX, PY, 0.2355)]),
+    k.join("brake_line_tee_to_valve", [hard("_bl_tv", [(PX, PY, 0.2925), (PX, PY, 0.2355)])[0],
                                        tube_nut(k, "_bn_tv1", (PX, PY, 0.292), (0, 0, -1), steel),
                                        tube_nut(k, "_bn_tv2", (PX, PY, 0.236), (0, 0, 1), steel)])
-    # inlet stub with expansion coil
-    cz, cx = 0.333, PX
-    pts = [(cx, 0.4305, cz), (cx, 0.462, cz)]
-    for j in range(1, 33):
+
+    # inlet from the (absent) master cylinder: out of the tee's top port, over onto the rail top, P-clipped there
+    # either side of its expansion coil, ending in a capped union
+    XI, YT, cz = -0.520, 0.450 + BRAKE_R + 0.0016, 0.333
+    YU = YT + 0.004                                  # the union end is joggled up so its hex clears the rail top
+    pts = fillet_path([(PX, 0.4305, cz), (PX, YT, cz), (XI, YT, cz), (XI, YT, 0.288)], 0.012, math.radians(12))
+    for j in range(1, 33):                           # two-turn coil standing on edge above the rail
         a = 2 * math.pi * j / 16
-        pts.append((cx + 0.012 * (1 - math.cos(a)), 0.462 + 0.011 * j / 16 + 0.004, cz + 0.012 * math.sin(a)))
-    pts += [(cx, 0.500, cz), (cx, 0.538, cz)]
+        pts.append((XI + 0.012 * math.sin(a), YT + 0.012 * (1 - math.cos(a)), 0.288 - 0.024 * j / 32))
+    pts += fillet_path([(XI, YT, 0.264), (XI, YT, 0.244), (XI, YU, 0.230), (XI, YU, 0.216)], 0.020, math.radians(6))[1:]
     k.join("brake_line_inlet", [pipe(k, "_bl_in", pts, BRAKE_R, line, seg=12),
-                                tube_nut(k, "_bn_in1", (cx, 0.431, cz), (0, 1, 0), steel),
-                                k.lathe("_bn_in2", [(0, 0), (0.0048, 0), (0.0048, 0.010), (0.0036, 0.012), (0, 0.012)], (cx, 0.532, cz), (0, 1, 0), blue, 6)])
+                                tube_nut(k, "_bn_in1", (PX, 0.431, cz), (0, 1, 0), steel),
+                                k.lathe("_bn_in2", [(0, 0), (0.0048, 0), (0.0048, 0.010), (0.0036, 0.012), (0, 0.012)], (XI, YU, 0.222), (0, 0, -1), blue, 6)])
     # the master cylinder is not part of the rolling chassis: the union is closed with a flare cap
     k.lathe("brake_line_inlet_cap", [(0, 0), (0.0034, 0), (0.0034, 0.003), (0.0052, 0.003), (0.0052, 0.0105), (0.0042, 0.012), (0, 0.012)],
-            (cx, 0.544, cz), (0, 1, 0), billet, 6)
+            (XI, YU, 0.210), (0, 0, -1), billet, 6)
+    for i, z in enumerate((0.304, 0.252)):
+        pclip(k, f"brake_line_clip_inlet_{i + 1}", (XI, YT, z), (0, 0, -1), (0, -1, 0), BRAKE_R, 0.004, steel)
 
-    # front branch: tee -> along the rail -> over the rail top -> front-left hose tab
+    # front branch: tee -> along the rail (middle run, then the angled transition) -> over the horn top ->
+    # down its outer face -> into the front-left bulkhead fitting
     pts = [(PX, PY, 0.3475), (PX, PY, 0.366)]
-    pts += rail_path(0.400, 0.880, OFF, DY, sx)
-    q = rail_pt(0.900, OFF, 0, sx)
-    pts += [(q[0], 0.4580, 0.900), (-0.410, 0.4580, 0.912), (-0.410, 0.410, 0.940), (-0.410, 0.410, FRONT_FIT_Z - 0.0005)]
-    k.join("brake_line_front", [hard("_bl_f", pts), tube_nut(k, "_bn_f1", (PX, PY, 0.348), (0, 0, 1), steel),
-                                tube_nut(k, "_bn_f2", (-0.410, 0.410, FRONT_FIT_Z), (0, 0, -1), steel, ln=0.011)])
-    for i, z in enumerate((0.640, 0.800)):
-        c, n, t = rail_at(z)
-        pclip(k, f"brake_line_clip_front_{i + 1}", rail_pt(z, OFF, DY, sx), mirror_n(t), mirror_n(n), BRAKE_R, 0.004, steel)
+    pts += rail_path(0.400, 0.868, OFF, DY, sx)      # leaves the face before the mid-plate tab legs (z 0.895 ...)
+    q = rail_pt(0.890, OFF, 0, sx)
+    pts += [(q[0], 0.4580, 0.890), (sx * (HOSE_X + 0.002), 0.4580, 0.928), (sx * HOSE_X, HOSE_Y, 0.958), (sx * HOSE_X, HOSE_Y, FRONT_FIT_Z - 0.0005)]
+    ln, path = hard("_bl_f", pts)
+    k.join("brake_line_front", [ln, tube_nut(k, "_bn_f1", (PX, PY, 0.348), (0, 0, 1), steel),
+                                tube_nut(k, "_bn_f2", (sx * HOSE_X, HOSE_Y, FRONT_FIT_Z), (0, 0, -1), steel, ln=0.011)])
+    for i, z in enumerate((0.470, 0.640, 0.800)):
+        rail_clip(f"brake_line_clip_front_{i + 1}", path, z, sx)
 
     # front crossover: tee -> down to the gearbox crossmember rear face -> across -> right rail inner face (low) ->
-    # under the rail -> right-hand front hose tab
-    BEAM_Z, BEAM_Y = 0.425 - (BRAKE_R + 0.0016), 0.2225      # below the beam's lightening holes and the mount pad
+    # under the horn -> up its outer face -> into the front-right bulkhead fitting
+    BEAM_Z, BEAM_Y, BEAM_X = 0.425 - (BRAKE_R + 0.0016), 0.2225, 0.440   # below the beam's lightening holes and the mount pad
     XDY = -0.036
-    pts = [(PX, XPY + 0.0005, XPZ), (PX, 0.345, XPZ), (-0.390, BEAM_Y, BEAM_Z), (0.390, BEAM_Y, BEAM_Z)]
-    pts += rail_path(0.385, 0.865, OFF, XDY, 1)
+    pts = [(PX, XPY + 0.0005, XPZ), (PX, 0.345, XPZ), (-BEAM_X, BEAM_Y, BEAM_Z), (BEAM_X, BEAM_Y, BEAM_Z)]
+    pts += rail_path(0.385, 0.865, OFF, XDY, 1)      # leaves the face before the mid-plate tab legs (z 0.895 ...)
     q = rail_pt(0.885, OFF, 0, 1)
-    pts += [(q[0], 0.344, 0.885), (0.410, 0.344, 0.900), (0.410, 0.410, 0.935), (0.410, 0.410, FRONT_FIT_Z - 0.0005)]
-    k.join("brake_line_front_crossover", [hard("_bl_fx", pts), tube_nut(k, "_bn_fx1", (PX, XPY, XPZ), (0, -1, 0), steel),
-                                          tube_nut(k, "_bn_fx2", (0.410, 0.410, FRONT_FIT_Z), (0, 0, -1), steel, ln=0.011)])
-    for i, x in enumerate((-0.210, 0.0, 0.210)):     # between the beam's lightening holes
+    pts += [(q[0], 0.344, 0.885), (HOSE_X + 0.002, 0.344, 0.928), (HOSE_X, HOSE_Y, 0.958), (HOSE_X, HOSE_Y, FRONT_FIT_Z - 0.0005)]
+    ln, path = hard("_bl_fx", pts)
+    k.join("brake_line_front_crossover", [ln, tube_nut(k, "_bn_fx1", (PX, XPY, XPZ), (0, -1, 0), steel),
+                                          tube_nut(k, "_bn_fx2", (HOSE_X, HOSE_Y, FRONT_FIT_Z), (0, 0, -1), steel, ln=0.011)])
+    for i, x in enumerate((-0.370, -0.210, 0.0, 0.210, 0.370)):     # between the beam's lightening holes
         pclip(k, f"brake_line_clip_xmember_{i + 1}", (x, BEAM_Y, BEAM_Z), (1, 0, 0), (0, 0, 1), BRAKE_R, 0.004, steel, up=True)
     for i, z in enumerate((0.620, 0.800)):
-        c, n, t = rail_at(z)
-        pclip(k, f"brake_line_clip_front_right_{i + 1}", rail_pt(z, OFF, XDY, 1), t, n, BRAKE_R, 0.004, steel, up=True)
+        rail_clip(f"brake_line_clip_front_right_{i + 1}", path[len(path) // 3:], z, 1, up=True)
 
-    # rear run: valve -> rail -> kick-up -> hop over the crossmember -> rear tee
+    # rear run: valve -> rail -> kick-up -> dive under the crossmember -> rear tee
     TZ = -1.079
     pts = [(PX, PY, 0.1445), (PX, PY, 0.124)]
     pts += rail_path(0.090, -0.900, OFF, DY, sx)
-    h1 = rail_pt(-0.957, OFF, 0, sx)                 # dive under the kick-up crossmember (bottom y 0.550)
-    pts += [(h1[0], 0.540, h1[2]), (-0.3655, 0.540, -1.020), (-0.350, 0.550, -1.046), (-0.350, 0.550, TZ + 0.0115)]
-    k.join("brake_line_rear", [hard("_bl_r", pts), tube_nut(k, "_bn_r1", (PX, PY, 0.144), (0, 0, -1), steel),
+    XK = -(0.370 - OFF - 0.0004)                     # just off the rear-run face, round the rail's bend at z -1.00
+    pts += [face_pt(-0.957, 0.540, OFF + 0.0004, sx), (XK, 0.540, -1.004), (XK, 0.540, -1.022), (-0.350, 0.550, -1.046), (-0.350, 0.550, TZ + 0.0115)]
+    ln, path = hard("_bl_r", pts)                    # (crossmember bottom y 0.550)
+    k.join("brake_line_rear", [ln, tube_nut(k, "_bn_r1", (PX, PY, 0.144), (0, 0, -1), steel),
                                tube_nut(k, "_bn_r2", (-0.350, 0.550, TZ + 0.012), (0, 0, 1), steel)])
     for i, z in enumerate((0.040, -0.200, -0.440, -0.800)):
-        c, n, t = rail_at(z)
-        pclip(k, f"brake_line_clip_rear_{i + 1}", rail_pt(z, OFF, DY, sx), mirror_n(t), mirror_n(n), BRAKE_R, 0.004, steel)
+        rail_clip(f"brake_line_clip_rear_{i + 1}", path, z, sx)
 
     # rear tee on the kicked-up rail inner face (x = -0.370), crossover to the right-hand hose tab
     k.box("brake_rear_tee", (-0.355, 0.554, TZ), (0.030, 0.042, 0.024), billet, r=0.0015)     # under the frame gusset (y 0.577)
@@ -769,7 +817,7 @@ def brake_line(k, m):
     for i, x in enumerate((-0.180, -0.060, 0.060, 0.180)):
         pclip(k, f"brake_line_clip_crossover_{i + 1}", (x, KY, KZL), (1, 0, 0), (0, 0, 1), BRAKE_R, 0.004, steel, up=True)
     k.join("brake_line_crossover", [hard("_bl_x", [(-0.3405, 0.550, TZ), (-0.318, 0.550, TZ), (-0.318, KY, KZL), (0.350, KY, KZL),
-                                                   (0.350, 0.550, -1.066), (0.350, 0.550, -FIT_Z)]),
+                                                   (0.350, 0.550, -1.066), (0.350, 0.550, -FIT_Z)])[0],
                                     tube_nut(k, "_bn_x1", (-0.340, 0.550, TZ), (1, 0, 0), steel),
                                     tube_nut(k, "_bn_x2", (0.350, 0.550, -FIT_Z), (0, 0, 1), steel, ln=0.011)])
 

@@ -14,7 +14,7 @@ LF = (0.405, 0.270, 1.470)      # lower arm front pivot
 LR = (0.405, 0.270, 1.130)      # lower arm rear pivot
 UF = (0.455, 0.520, 1.510)      # upper arm front pivot
 UR = (0.455, 0.520, 1.090)      # upper arm rear pivot
-CT = (0.475, 0.750, 1.300)      # coilover top (frame tower)
+CT = (0.400, 0.750, 1.300)      # coilover top (frame tower) — PARTS v3: inboard, coilover leans ~16 deg
 CL = (0.550, 0.224, 1.297)      # coilover lower (cross pin on the lower arm)
 LBJ = (0.625, 0.200, 1.300)     # lower ball joint centre
 UBJ = (0.625, 0.500, 1.300)     # upper ball joint centre
@@ -45,13 +45,14 @@ STUD_PCD_R, STUD_TIP_X = 0.057, 0.820
 CO_EYE_R, CO_EYE_BORE, CO_EYE_HALF = 0.019, 0.0128, 0.011
 CO_GAP_HALF = 0.020             # eye width 0.040 with the spacers
 CO_BODY_R = 0.025
-CO_SEAT_LO, CO_SEAT_HI = 0.114, 0.445
+CO_SEAT_LO, CO_SEAT_HI0 = 0.114, 0.445   # upper seat for the reference length CO_L0; it moves up with L
+CO_L0 = 0.5313                  # eye-to-eye length the upper-end profile numbers were written for
 SPRING_R, WIRE_R = 0.045, 0.0055
 CL_TAB_T = 0.006
 # piggyback reservoir (parallel to the damper, inboard-rear of it)
 RES_R, RES_LEN = 0.018, 0.090
 RES_OFF = 0.076                 # axis offset from the damper axis (lower perch r 0.054 + reservoir r + 4 mm)
-RES_T0 = 0.0700                 # canister starts here (t along the damper axis), bridge cup below it
+RES_T0 = 0.0760                 # canister starts here (t along the damper axis), bridge cup below it
 RES_DIR_X = 0.45                # inboard component of the offset direction (rear component = 1)
 
 
@@ -470,6 +471,9 @@ def build(k):
         e1 = vnorm(vcross(u, (0, 0, 1)))
         e2 = vcross(u, e1)
 
+        S = L - CO_L0                                               # everything above the seal head shifts by S
+        CO_SEAT_HI = CO_SEAT_HI0 + S
+
         def at(t):
             return vadd(A, u, t)
         eye_prof = [(CO_EYE_BORE, -CO_EYE_HALF), (CO_EYE_R, -CO_EYE_HALF), (CO_EYE_R, CO_EYE_HALF), (CO_EYE_BORE, CO_EYE_HALF)]
@@ -488,8 +492,8 @@ def build(k):
 
         def RW(a, b, t):                                            # (along dres, along wres, along u)
             return vadd(vadd(at(t), dres, a), wres, b)
-        collar = lat(tmp("rcol"), [(0, 0.0465), (0.0300, 0.0465), (0.0310, 0.0475), (0.0310, 0.0750), (0.0300, 0.0760),
-                                   (0, 0.0760)], A, u, M["shock"], 40, 0.0006)
+        collar = lat(tmp("rcol"), [(0, 0.0465), (0.0300, 0.0465), (0.0310, 0.0475), (0.0310, RES_T0 + 0.0050), (0.0300, RES_T0 + 0.0060),
+                                   (0, RES_T0 + 0.0060)], A, u, M["shock"], 40, 0.0006)
         cup = lat(tmp("rcup"), [(0, RES_T0 - 0.0235), (RES_R + 0.0025, RES_T0 - 0.0235), (RES_R + 0.0025, RES_T0 + 0.0005),
                                 (0, RES_T0 + 0.0005)], RA, u, M["shock"], 40, 0.0008)
         web = prism(tmp("rweb"), [(0.020, -0.0125), (RES_OFF - 0.010, -0.0105), (RES_OFF - 0.010, 0.0105), (0.020, 0.0125)],
@@ -558,24 +562,24 @@ def build(k):
         lat(f"coilover_seal_head_{side}",
             [(0.0077, 0.3245), (0.0262, 0.3245), (0.0262, 0.3320), (0.0225, 0.3360), (0.0140, 0.3360), (0.0120, 0.3400),
              (0.0077, 0.3400)], A, u, M["billet"], 12, 0)
-        k.smooth(k.cyl(f"coilover_piston_rod_{side}", at(0.3180), at(0.4700), 0.0080, M["chrome"], seg=24))
+        k.smooth(k.cyl(f"coilover_piston_rod_{side}", at(0.3180), at(0.4700 + S), 0.0080, M["chrome"], seg=24))
         lat(f"coilover_bump_stop_{side}",
-            [(0.0077, 0.4000), (0.0150, 0.4000), (0.0185, 0.4070), (0.0150, 0.4140), (0.0195, 0.4220), (0.0160, 0.4300),
-             (0.0200, 0.4373), (0.0077, 0.4373)], A, u, M["poly"], 32, 0)
+            [(0.0077, 0.4000 + S), (0.0150, 0.4000 + S), (0.0185, 0.4070 + S), (0.0150, 0.4140 + S), (0.0195, 0.4220 + S), (0.0160, 0.4300 + S),
+             (0.0200, 0.4373 + S), (0.0077, 0.4373 + S)], A, u, M["poly"], 32, 0)
         # upper perch (spigot inside the spring) and upper eye housing
         lat(f"coilover_upper_spring_perch_{side}",
-            [(0.0077, 0.4370), (0.0385, 0.4370), (0.0385, CO_SEAT_HI), (0.0530, CO_SEAT_HI), (0.0530, 0.4510), (0.0430, 0.4560),
-             (0.0180, 0.4560), (0.0180, 0.4620), (0.0077, 0.4620)], A, u, M["billet"], 48, 0.0006)
-        top = lat(tmp("cot"), [(0, 0.4700), (0.0150, 0.4700), (0.0150, 0.4800), (0.0130, 0.4830), (0.0130, 0.4990),
-                               (0.0118, 0.5000), (0.0118, 0.5030), (0.0130, 0.5040), (0.0130, L - 0.0140),
+            [(0.0077, 0.4370 + S), (0.0385, 0.4370 + S), (0.0385, CO_SEAT_HI), (0.0530, CO_SEAT_HI), (0.0530, 0.4510 + S), (0.0430, 0.4560 + S),
+             (0.0180, 0.4560 + S), (0.0180, 0.4620 + S), (0.0077, 0.4620 + S)], A, u, M["billet"], 48, 0.0006)
+        top = lat(tmp("cot"), [(0, 0.4700 + S), (0.0150, 0.4700 + S), (0.0150, 0.4800 + S), (0.0130, 0.4830 + S), (0.0130, 0.4990 + S),
+                               (0.0118, 0.5000 + S), (0.0118, 0.5030 + S), (0.0130, 0.5040 + S), (0.0130, L - 0.0140),
                                (0, L - 0.0140)], A, u, M["shock"], 40, 0.0006)
-        thex = lat(tmp("coth"), [(0, 0.4620), (0.0180, 0.4620), (0.0190, 0.4630), (0.0190, 0.4735), (0.0175, 0.4750),
-                                 (0, 0.4750)], A, u, M["shock"], 6, 0)
+        thex = lat(tmp("coth"), [(0, 0.4620 + S), (0.0180, 0.4620 + S), (0.0190, 0.4630 + S), (0.0190, 0.4735 + S), (0.0175, 0.4750 + S),
+                                 (0, 0.4750 + S)], A, u, M["shock"], 6, 0)
         teye = lat(tmp("cote"), eye_prof, B, (0, 0, 1), M["shock"], 40, 0.0008)
         k.join(f"coilover_upper_eye_{side}", [top, thex, teye])
         lat(f"coilover_rebound_knob_{side}",
             [(0, 0.0125), (0.0045, 0.0125), (0.0045, 0.0160), (0.0080, 0.0160), (0.0080, 0.0255), (0.0065, 0.0270),
-             (0, 0.0270)], at(0.4920), nout, M["ano"], 14, 0)
+             (0, 0.0270)], at(0.4920 + S), nout, M["ano"], 14, 0)
         # spherical bearings + misalignment spacers (ball 20 + 2 x 10 = 40 wide), bolts
         for nm, c in (("lower", A), ("upper", B)):
             lat(f"coilover_{nm}_bearing_{side}",
